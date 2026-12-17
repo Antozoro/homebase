@@ -4,9 +4,9 @@ import "./globals.css";
 import { NoZoom } from "@/components/NoZoom";
 
 export const metadata: Metadata = {
-  title: "FoodPlanner Duo",
-  description: "Piani alimentari settimanali di Antonio e Gilda: cucina, menù e spesa.",
-  appleWebApp: { capable: true, title: "FoodPlanner", statusBarStyle: "default" },
+  title: "Homebase",
+  description: "L'app di casa di Antonio e Gilda: cibo, pulizie, bollette e tutto il resto.",
+  appleWebApp: { capable: true, title: "Homebase", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

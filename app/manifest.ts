@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "FoodPlanner Duo",
-    short_name: "FoodPlanner",
-    description: "Piani alimentari settimanali di Antonio e Gilda: cucina, menù e spesa.",
+    name: "Homebase",
+    short_name: "Homebase",
+    description: "L'app di casa di Antonio e Gilda: cibo, pulizie, bollette e tutto il resto.",
     start_url: "/",
     display: "standalone",
     background_color: "#091929",
