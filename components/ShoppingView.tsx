@@ -1,16 +1,21 @@
 "use client";
 
 import { useMemo } from "react";
-import { Check, Lock } from "lucide-react";
+import { Check, Lock, MessageCircle } from "lucide-react";
 import { DAY_LABELS, DAY_SHORT } from "@/lib/config";
 import { getMode, keys } from "@/lib/entries";
 import type { Household } from "@/lib/useHousehold";
 import { formatGrams } from "@/utils/ingredients";
-import { buildShopping, buildVegetables } from "@/utils/shopping";
+import { buildShopping, buildShoppingText, buildVegetables } from "@/utils/shopping";
 
 export function ShoppingView({ hs }: { hs: Household }) {
   const items = useMemo(() => buildShopping(hs.week), [hs.week]);
   const vegetables = useMemo(() => buildVegetables(hs.entries), [hs.entries]);
+  const shareText = useMemo(() => buildShoppingText(items, vegetables), [items, vegetables]);
+
+  const sendWhatsApp = () => {
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank");
+  };
 
   const isChecked = (key: string) => hs.entries[keys.check(key)]?.v === true;
   const vegKey = (name: string) => `verdura:${name.toLowerCase()}`;
@@ -75,6 +80,15 @@ export function ShoppingView({ hs }: { hs: Household }) {
             Azzera spunte
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={sendWhatsApp}
+          className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-sm font-semibold text-white"
+        >
+          <MessageCircle size={18} aria-hidden />
+          Invia su WhatsApp
+        </button>
 
         <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">
           {sorted.map((item, idx) => {

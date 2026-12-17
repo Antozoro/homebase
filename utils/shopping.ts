@@ -1,7 +1,7 @@
 import type { Week } from "@/lib/dayView";
 import { keys } from "@/lib/entries";
 import type { Entries } from "@/lib/types";
-import { normalizeIngredient } from "./ingredients";
+import { formatGrams, normalizeIngredient } from "./ingredients";
 
 export interface ShoppingItem {
   /** Chiave stabile (nome canonico) usata anche per le spunte. */
@@ -40,4 +40,19 @@ export function buildVegetables(entries: Entries): string[] {
     }
   }
   return [...out].sort((a, b) => a.localeCompare(b, "it"));
+}
+
+/** Testo formattato della lista della spesa, pronto da condividere (es. su WhatsApp). */
+export function buildShoppingText(items: ShoppingItem[], vegetables: string[]): string {
+  const lines: string[] = ["🛒 Spesa della settimana", ""];
+  for (const item of items) {
+    lines.push(`• ${item.name} – ${formatGrams(item.grams)}`);
+  }
+  if (vegetables.length > 0) {
+    lines.push("", "🥬 Verdure");
+    for (const name of vegetables) {
+      lines.push(`• ${name}`);
+    }
+  }
+  return lines.join("\n");
 }
