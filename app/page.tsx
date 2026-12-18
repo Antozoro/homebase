@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BolletteModule } from "@/components/BolletteModule";
 import { CasaHome, type ModuleId } from "@/components/CasaHome";
 import { CiboModule } from "@/components/CiboModule";
+import { PulizieModule } from "@/components/PulizieModule";
 import { SpesaModule } from "@/components/SpesaModule";
 import { useHousehold } from "@/lib/useHousehold";
 
@@ -21,6 +22,8 @@ export default function Home() {
         <CiboModule hs={hs} onBack={() => setView("casa")} />
       ) : view === "spesa" ? (
         <SpesaModule hs={hs} onBack={() => setView("casa")} />
+      ) : view === "pulizie" ? (
+        <PulizieModule hs={hs} onBack={() => setView("casa")} />
       ) : view === "bollette" ? (
         <BolletteModule hs={hs} onBack={() => setView("casa")} />
       ) : null}

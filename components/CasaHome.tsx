@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ChefHat, Receipt, ShoppingBasket, Sparkles } from "lucide-react";
 import { SyncBadge } from "@/components/ui";
 import { dueSoonCount, toIsoDate } from "@/lib/bills";
+import { listTasks, missedLastWeek, todoThisWeek } from "@/lib/cleaning";
 import type { Entries } from "@/lib/types";
 import type { SyncStatus } from "@/lib/useHousehold";
 
@@ -21,7 +22,7 @@ interface ModuleDef {
 const MODULES: ModuleDef[] = [
   { id: "cibo", label: "Cibo", description: "Piani e cucina", icon: ChefHat, tint: "#b6694c" },
   { id: "spesa", label: "Spesa", description: "Lista della settimana", icon: ShoppingBasket, tint: "#5f8f6e" },
-  { id: "pulizie", label: "Pulizie", description: "In arrivo", icon: Sparkles, tint: "#5a9bb8", comingSoon: true },
+  { id: "pulizie", label: "Pulizie", description: "Turni settimanali", icon: Sparkles, tint: "#5a9bb8" },
   { id: "bollette", label: "Bollette", description: "Scadenze e affitto", icon: Receipt, tint: "#8a7465" },
 ];
 
@@ -35,6 +36,11 @@ export function CasaHome({
   onOpen: (id: ModuleId) => void;
 }) {
   const dueSoon = dueSoonCount(entries, toIsoDate(new Date()));
+  const tasks = listTasks(entries);
+  const missed = missedLastWeek(entries, tasks).length;
+  const todo = todoThisWeek(entries, tasks);
+  const cleaningText =
+    missed > 0 ? `${missed} non fatte la scorsa settimana` : todo > 0 ? `${todo} da fare questa settimana` : null;
   return (
     <div className="relative flex-1 overflow-hidden">
       <div
@@ -78,7 +84,11 @@ export function CasaHome({
               </span>
               <span className="text-base font-bold text-ink">{label}</span>
               <span className="text-xs text-muted">
-                {id === "bollette" && dueSoon > 0 ? `${dueSoon} da pagare a breve` : description}
+                {id === "bollette" && dueSoon > 0
+                  ? `${dueSoon} da pagare a breve`
+                  : id === "pulizie" && cleaningText
+                    ? cleaningText
+                    : description}
               </span>
             </button>
           ))}

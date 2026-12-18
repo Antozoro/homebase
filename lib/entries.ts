@@ -32,6 +32,10 @@ export const keys = {
   bill: (id: string) => `bill:${id}`,
   /** Scadenza pagata, riferita a una data precisa (così la ripetizione si azzera da sola). */
   paid: (id: string, date: string) => `paid:${id}:${date}`,
+  /** Compito di pulizia (JSON: nome, chi, settimana di creazione). */
+  task: (id: string) => `task:${id}`,
+  /** Esito di un compito in una settimana: true = fatto, "skip" = lasciato perdere. */
+  done: (id: string, week: string) => `done:${id}:${week}`,
 };
 
 /** Articoli aggiunti a mano alla lista della spesa. */

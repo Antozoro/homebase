@@ -1,0 +1,195 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Check, Plus, Trash2, X } from "lucide-react";
+import { keys } from "@/lib/entries";
+import {
+  WHO_LABEL,
+  isDone,
+  isoWeekId,
+  listTasks,
+  missedLastWeek,
+  prevWeekId,
+  serializeTask,
+  type Task,
+  type Who,
+} from "@/lib/cleaning";
+import type { Household } from "@/lib/useHousehold";
+
+const WHO_STYLE: Record<Who, string> = {
+  antonio: "bg-antonio-soft text-antonio",
+  gilda: "bg-gilda-soft text-gilda",
+  both: "bg-line text-ink",
+};
+
+function WhoChip({ who }: { who: Who }) {
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[0.7rem] font-bold ${WHO_STYLE[who]}`}>{WHO_LABEL[who]}</span>
+  );
+}
+
+export function CleaningView({ hs }: { hs: Household }) {
+  const now = new Date();
+  const week = isoWeekId(now);
+  const prev = prevWeekId(now);
+
+  const tasks = useMemo(() => listTasks(hs.entries), [hs.entries]);
+  const missed = useMemo(() => missedLastWeek(hs.entries, tasks, new Date()), [hs.entries, tasks]);
+
+  const [name, setName] = useState("");
+  const [who, setWho] = useState<Who>("both");
+  const [showAdd, setShowAdd] = useState(false);
+
+  const doneCount = tasks.filter((t) => isDone(hs.entries, t.id, week)).length;
+  const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+
+  function addTask() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    hs.setEntry(keys.task(id), serializeTask({ name: trimmed, who, since: week }));
+    setName("");
+    setShowAdd(false);
+  }
+
+  function remove(t: Task) {
+    if (!window.confirm(`Eliminare "${t.name}"?`)) return;
+    hs.setEntry(keys.task(t.id), null);
+  }
+
+  return (
+    <section aria-label="Pulizie">
+      {missed.length > 0 ? (
+        <div className="mb-3 rounded-[22px] border border-warn/40 bg-surface p-4">
+          <h2 className="text-sm font-bold">Non fatte la settimana scorsa</h2>
+          <p className="mt-0.5 text-xs text-muted">
+            Toccale per segnarle come fatte ora, oppure lasciale perdere con la X.
+          </p>
+          <ul className="mt-2">
+            {missed.map((t, idx) => (
+              <li key={t.id} className={`flex min-h-12 items-center gap-2 ${idx > 0 ? "border-t border-line" : ""}`}>
+                <button
+                  type="button"
+                  onClick={() => hs.setEntry(keys.done(t.id, prev), true)}
+                  className="flex min-h-12 flex-1 items-center gap-2.5 text-left"
+                >
+                  <span className="size-5 shrink-0 rounded-full border-2 border-warn" />
+                  <span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span>
+                  <WhoChip who={t.who} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => hs.setEntry(keys.done(t.id, prev), "skip")}
+                  aria-label={`Lascia perdere ${t.name}`}
+                  className="grid size-9 shrink-0 place-items-center rounded-full text-muted"
+                >
+                  <X size={18} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="mb-3 rounded-[22px] border border-line bg-surface p-4">
+        <p className="text-xs font-semibold tracking-wide text-muted uppercase">Questa settimana</p>
+        <p className="mt-1 text-3xl font-extrabold tracking-tight">
+          {doneCount} <span className="text-lg font-bold text-muted">su {tasks.length} fatte</span>
+        </p>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
+          <div className="h-full rounded-full bg-ok transition-all" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-2 text-xs text-muted">Ogni lunedì si riparte da capo.</p>
+      </div>
+
+      {showAdd ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            addTask();
+          }}
+          className="mb-3 grid gap-2 rounded-[22px] border border-line bg-surface p-3"
+        >
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Compito (es. Bagno, Pavimenti)"
+            autoFocus
+            className="min-h-11 rounded-full border border-line bg-white px-4 text-[0.95rem]"
+          />
+          <select
+            value={who}
+            onChange={(e) => setWho(e.target.value as Who)}
+            aria-label="Chi lo fa"
+            className="min-h-11 rounded-full border border-line bg-white px-4 text-[0.95rem]"
+          >
+            <option value="both">Insieme</option>
+            <option value="antonio">Antonio</option>
+            <option value="gilda">Gilda</option>
+          </select>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setShowAdd(false)} className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold">
+              Annulla
+            </button>
+            <button type="submit" disabled={!name.trim()} className="min-h-11 flex-1 rounded-full bg-ink text-sm font-semibold text-white disabled:opacity-40">
+              Salva
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowAdd(true)}
+          className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white"
+        >
+          <Plus size={18} aria-hidden />
+          Aggiungi compito
+        </button>
+      )}
+
+      {tasks.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted">Nessun compito. Aggiungi il primo, ad esempio il bagno.</p>
+      ) : (
+        <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">
+          {tasks.map((t, idx) => {
+            const done = isDone(hs.entries, t.id, week);
+            return (
+              <li key={t.id} className={idx > 0 ? "border-t border-line" : ""}>
+                <div className="flex min-h-14 items-center gap-2 pr-2 pl-3.5">
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={done}
+                    onClick={() => hs.setEntry(keys.done(t.id, week), !done)}
+                    className="flex min-h-14 flex-1 items-center gap-3 text-left"
+                  >
+                    <span
+                      className={`grid size-6 shrink-0 place-items-center rounded-full border-2 ${
+                        done ? "border-ok bg-ok text-white" : "border-line"
+                      }`}
+                    >
+                      {done ? <Check size={14} strokeWidth={3} aria-hidden /> : null}
+                    </span>
+                    <span className={`min-w-0 flex-1 truncate font-semibold ${done ? "text-muted line-through" : ""}`}>
+                      {t.name}
+                    </span>
+                    <WhoChip who={t.who} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(t)}
+                    aria-label={`Elimina ${t.name}`}
+                    className="grid size-10 shrink-0 place-items-center rounded-full text-muted"
+                  >
+                    <Trash2 size={18} aria-hidden />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
