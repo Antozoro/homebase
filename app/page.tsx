@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BolletteModule } from "@/components/BolletteModule";
 import { CasaHome, type ModuleId } from "@/components/CasaHome";
 import { CiboModule } from "@/components/CiboModule";
 import { SpesaModule } from "@/components/SpesaModule";
@@ -15,11 +16,13 @@ export default function Home() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
       {view === "casa" ? (
-        <CasaHome status={hs.status} onOpen={setView} />
+        <CasaHome status={hs.status} entries={hs.entries} onOpen={setView} />
       ) : view === "cibo" ? (
         <CiboModule hs={hs} onBack={() => setView("casa")} />
       ) : view === "spesa" ? (
         <SpesaModule hs={hs} onBack={() => setView("casa")} />
+      ) : view === "bollette" ? (
+        <BolletteModule hs={hs} onBack={() => setView("casa")} />
       ) : null}
     </div>
   );

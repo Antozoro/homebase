@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { ChefHat, Receipt, ShoppingBasket, Sparkles } from "lucide-react";
 import { SyncBadge } from "@/components/ui";
+import { dueSoonCount, toIsoDate } from "@/lib/bills";
+import type { Entries } from "@/lib/types";
 import type { SyncStatus } from "@/lib/useHousehold";
 
 export type ModuleId = "cibo" | "spesa" | "pulizie" | "bollette";
@@ -20,10 +22,19 @@ const MODULES: ModuleDef[] = [
   { id: "cibo", label: "Cibo", description: "Piani e cucina", icon: ChefHat, tint: "#b6694c" },
   { id: "spesa", label: "Spesa", description: "Lista della settimana", icon: ShoppingBasket, tint: "#5f8f6e" },
   { id: "pulizie", label: "Pulizie", description: "In arrivo", icon: Sparkles, tint: "#5a9bb8", comingSoon: true },
-  { id: "bollette", label: "Bollette", description: "In arrivo", icon: Receipt, tint: "#8a7465", comingSoon: true },
+  { id: "bollette", label: "Bollette", description: "Scadenze e affitto", icon: Receipt, tint: "#8a7465" },
 ];
 
-export function CasaHome({ status, onOpen }: { status: SyncStatus; onOpen: (id: ModuleId) => void }) {
+export function CasaHome({
+  status,
+  entries,
+  onOpen,
+}: {
+  status: SyncStatus;
+  entries: Entries;
+  onOpen: (id: ModuleId) => void;
+}) {
+  const dueSoon = dueSoonCount(entries, toIsoDate(new Date()));
   return (
     <div className="relative flex-1 overflow-hidden">
       <div
@@ -66,7 +77,9 @@ export function CasaHome({ status, onOpen }: { status: SyncStatus; onOpen: (id: 
                 <Icon size={22} aria-hidden />
               </span>
               <span className="text-base font-bold text-ink">{label}</span>
-              <span className="text-xs text-muted">{description}</span>
+              <span className="text-xs text-muted">
+                {id === "bollette" && dueSoon > 0 ? `${dueSoon} da pagare a breve` : description}
+              </span>
             </button>
           ))}
         </div>

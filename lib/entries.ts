@@ -28,6 +28,10 @@ export const keys = {
   hidden: (itemKey: string) => `hide:${itemKey}`,
   /** Settimana (ISO) a cui si riferiscono le spunte attuali della spesa. */
   checkWeek: "check-week",
+  /** Scadenza (JSON: nome, importo, data, ripetizione). */
+  bill: (id: string) => `bill:${id}`,
+  /** Scadenza pagata, riferita a una data precisa (così la ripetizione si azzera da sola). */
+  paid: (id: string, date: string) => `paid:${id}:${date}`,
 };
 
 /** Articoli aggiunti a mano alla lista della spesa. */
