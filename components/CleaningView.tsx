@@ -52,6 +52,12 @@ export function CleaningView({ hs }: { hs: Household }) {
     setShowAdd(false);
   }
 
+  /** Tocca la pillola: Insieme → Antonio → Gilda → Insieme. */
+  function changeWho(t: Task) {
+    const next: Who = t.who === "both" ? "antonio" : t.who === "antonio" ? "gilda" : "both";
+    hs.setEntry(keys.task(t.id), serializeTask({ name: t.name, who: next, since: t.since }));
+  }
+
   function remove(t: Task) {
     if (!window.confirm(`Eliminare "${t.name}"?`)) return;
     hs.setEntry(keys.task(t.id), null);
@@ -99,7 +105,7 @@ export function CleaningView({ hs }: { hs: Household }) {
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
           <div className="h-full rounded-full bg-ok transition-all" style={{ width: `${pct}%` }} />
         </div>
-        <p className="mt-2 text-xs text-muted">Ogni lunedì si riparte da capo.</p>
+        <p className="mt-2 text-xs text-muted">Ogni lunedì si riparte da capo. Tocca il nome Antonio/Gilda/Insieme per cambiare chi lo fa.</p>
       </div>
 
       {showAdd ? (
@@ -174,6 +180,13 @@ export function CleaningView({ hs }: { hs: Household }) {
                     <span className={`min-w-0 flex-1 truncate font-semibold ${done ? "text-muted line-through" : ""}`}>
                       {t.name}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeWho(t)}
+                    aria-label={`Cambia assegnatario di ${t.name} (ora ${WHO_LABEL[t.who]})`}
+                    className="grid min-h-10 shrink-0 place-items-center"
+                  >
                     <WhoChip who={t.who} />
                   </button>
                   <button
