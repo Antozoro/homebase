@@ -6,6 +6,7 @@ import { keys } from "@/lib/entries";
 import {
   WHO_LABEL,
   isDone,
+  isDueIn,
   isoWeekId,
   listTasks,
   missedLastWeek,
@@ -13,6 +14,7 @@ import {
   serializeTask,
   type Task,
   type Who,
+  weekIndex,
 } from "@/lib/cleaning";
 import type { Household } from "@/lib/useHousehold";
 
@@ -33,11 +35,15 @@ export function CleaningView({ hs }: { hs: Household }) {
   const week = isoWeekId(now);
   const prev = prevWeekId(now);
 
-  const tasks = useMemo(() => listTasks(hs.entries), [hs.entries]);
-  const missed = useMemo(() => missedLastWeek(hs.entries, tasks, new Date()), [hs.entries, tasks]);
+  const allTasks = useMemo(() => listTasks(hs.entries), [hs.entries]);
+  const tasks = useMemo(() => allTasks.filter((t) => isDueIn(t, new Date())), [allTasks]);
+  const notThisWeek = useMemo(() => allTasks.filter((t) => !isDueIn(t, new Date())), [allTasks]);
+  const missed = useMemo(() => missedLastWeek(hs.entries, allTasks, new Date()), [hs.entries, allTasks]);
 
   const [name, setName] = useState("");
   const [who, setWho] = useState<Who>("both");
+  const [every, setEvery] = useState<1 | 2>(1);
+  const [startNext, setStartNext] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
 
   const doneCount = tasks.filter((t) => isDone(hs.entries, t.id, week)).length;
@@ -47,15 +53,26 @@ export function CleaningView({ hs }: { hs: Household }) {
     const trimmed = name.trim();
     if (!trimmed) return;
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    hs.setEntry(keys.task(id), serializeTask({ name: trimmed, who, since: week }));
+    hs.setEntry(
+      keys.task(id),
+      serializeTask({ name: trimmed, who, since: week, every, anchor: weekIndex(new Date()) + (every === 2 && startNext ? 1 : 0) }),
+    );
     setName("");
+    setEvery(1);
+    setStartNext(false);
     setShowAdd(false);
   }
 
   /** Tocca la pillola: Insieme → Antonio → Gilda → Insieme. */
   function changeWho(t: Task) {
     const next: Who = t.who === "both" ? "antonio" : t.who === "antonio" ? "gilda" : "both";
-    hs.setEntry(keys.task(t.id), serializeTask({ name: t.name, who: next, since: t.since }));
+    hs.setEntry(keys.task(t.id), serializeTask({ ...t, who: next }));
+  }
+
+  /** Tocca la frequenza: ogni settimana ⇄ ogni 2 settimane (parte da questa settimana). */
+  function changeEvery(t: Task) {
+    const next: 1 | 2 = t.every === 1 ? 2 : 1;
+    hs.setEntry(keys.task(t.id), serializeTask({ ...t, every: next, anchor: weekIndex(new Date()) }));
   }
 
   function remove(t: Task) {
@@ -134,6 +151,26 @@ export function CleaningView({ hs }: { hs: Household }) {
             <option value="antonio">Antonio</option>
             <option value="gilda">Gilda</option>
           </select>
+          <select
+            value={every}
+            onChange={(e) => setEvery(Number(e.target.value) as 1 | 2)}
+            aria-label="Frequenza"
+            className="min-h-11 rounded-full border border-line bg-white px-4 text-[0.95rem]"
+          >
+            <option value={1}>Ogni settimana</option>
+            <option value={2}>Ogni 2 settimane</option>
+          </select>
+          {every === 2 ? (
+            <select
+              value={startNext ? "next" : "now"}
+              onChange={(e) => setStartNext(e.target.value === "next")}
+              aria-label="Prima volta"
+              className="min-h-11 rounded-full border border-line bg-white px-4 text-[0.95rem]"
+            >
+              <option value="now">Prima volta: questa settimana</option>
+              <option value="next">Prima volta: settimana prossima</option>
+            </select>
+          ) : null}
           <div className="flex gap-2">
             <button type="button" onClick={() => setShowAdd(false)} className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold">
               Annulla
@@ -154,8 +191,10 @@ export function CleaningView({ hs }: { hs: Household }) {
         </button>
       )}
 
-      {tasks.length === 0 ? (
+      {allTasks.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">Nessun compito. Aggiungi il primo, ad esempio il bagno.</p>
+      ) : tasks.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted">Niente in programma questa settimana.</p>
       ) : (
         <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">
           {tasks.map((t, idx) => {
@@ -183,6 +222,14 @@ export function CleaningView({ hs }: { hs: Household }) {
                   </button>
                   <button
                     type="button"
+                    onClick={() => changeEvery(t)}
+                    aria-label={`Cambia frequenza di ${t.name} (ora ${t.every === 2 ? "ogni 2 settimane" : "ogni settimana"})`}
+                    className="shrink-0 rounded-full px-1.5 py-2 text-[0.7rem] font-semibold text-muted"
+                  >
+                    {t.every === 2 ? "Ogni 2 sett." : "Settimanale"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => changeWho(t)}
                     aria-label={`Cambia assegnatario di ${t.name} (ora ${WHO_LABEL[t.who]})`}
                     className="grid min-h-10 shrink-0 place-items-center"
@@ -203,6 +250,44 @@ export function CleaningView({ hs }: { hs: Household }) {
           })}
         </ul>
       )}
+      {notThisWeek.length > 0 ? (
+        <>
+          <h2 className="mt-4 mb-1.5 px-1 text-sm font-bold">Non in programma questa settimana</h2>
+          <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">
+            {notThisWeek.map((t, idx) => (
+              <li key={t.id} className={idx > 0 ? "border-t border-line" : ""}>
+                <div className="flex min-h-14 items-center gap-2 pr-2 pl-3.5">
+                  <span className="min-w-0 flex-1 truncate font-semibold text-muted">{t.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => changeEvery(t)}
+                    aria-label={`Cambia frequenza di ${t.name} (ora ogni 2 settimane)`}
+                    className="shrink-0 rounded-full px-1.5 py-2 text-[0.7rem] font-semibold text-muted"
+                  >
+                    Ogni 2 sett.
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeWho(t)}
+                    aria-label={`Cambia assegnatario di ${t.name} (ora ${WHO_LABEL[t.who]})`}
+                    className="grid min-h-10 shrink-0 place-items-center"
+                  >
+                    <WhoChip who={t.who} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(t)}
+                    aria-label={`Elimina ${t.name}`}
+                    className="grid size-10 shrink-0 place-items-center rounded-full text-muted"
+                  >
+                    <Trash2 size={18} aria-hidden />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }

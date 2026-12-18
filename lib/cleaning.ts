@@ -11,6 +11,22 @@ export interface Task {
   who: Who;
   /** Settimana (ISO) in cui è stato aggiunto: prima di allora non conta come "non fatto". */
   since: string;
+  /** Ogni quante settimane torna: 1 = settimanale, 2 = quindicinale. */
+  every: 1 | 2;
+  /** Numero della settimana (vedi weekIndex) da cui si conta per i quindicinali. */
+  anchor: number;
+}
+
+/** Numero progressivo della settimana (Lun-Dom) a cui appartiene la data. */
+export function weekIndex(d: Date = new Date()): number {
+  const monday = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return Math.floor(monday / (7 * 86400000));
+}
+
+/** true se il compito va fatto nella settimana della data indicata. */
+export function isDueIn(t: Task, d: Date = new Date()): boolean {
+  if (t.every === 1) return true;
+  return (((weekIndex(d) - t.anchor) % 2) + 2) % 2 === 0;
 }
 
 /** Identificatore di settimana ISO (Lun-Dom), es. "2026-W51". */
@@ -39,7 +55,14 @@ export function listTasks(entries: Entries): Task[] {
       const t = JSON.parse(entry.v) as Partial<Task>;
       if (typeof t.name !== "string" || !t.name) continue;
       const who: Who = t.who === "antonio" || t.who === "gilda" ? t.who : "both";
-      out.push({ id: key.slice("task:".length), name: t.name, who, since: typeof t.since === "string" ? t.since : "0000-W00" });
+      out.push({
+        id: key.slice("task:".length),
+        name: t.name,
+        who,
+        since: typeof t.since === "string" ? t.since : "0000-W00",
+        every: t.every === 2 ? 2 : 1,
+        anchor: typeof t.anchor === "number" ? t.anchor : 0,
+      });
     } catch {
       /* voce rovinata: la salto */
     }
@@ -48,7 +71,7 @@ export function listTasks(entries: Entries): Task[] {
 }
 
 export function serializeTask(t: Omit<Task, "id">): string {
-  return JSON.stringify({ name: t.name, who: t.who, since: t.since });
+  return JSON.stringify({ name: t.name, who: t.who, since: t.since, every: t.every, anchor: t.anchor });
 }
 
 export const isDone = (entries: Entries, id: string, week: string) => getValue(entries, keys.done(id, week)) === true;
@@ -57,11 +80,13 @@ export const isSkipped = (entries: Entries, id: string, week: string) => getValu
 /** I compiti della settimana scorsa che nessuno ha fatto né messo da parte. */
 export function missedLastWeek(entries: Entries, tasks: Task[], now: Date = new Date()): Task[] {
   const prev = prevWeekId(now);
-  return tasks.filter((t) => t.since <= prev && !isDone(entries, t.id, prev) && !isSkipped(entries, t.id, prev));
+  const prevDate = new Date(now);
+  prevDate.setDate(prevDate.getDate() - 7);
+  return tasks.filter((t) => t.since <= prev && isDueIn(t, prevDate) && !isDone(entries, t.id, prev) && !isSkipped(entries, t.id, prev));
 }
 
 /** Quanti compiti restano da fare questa settimana. */
 export function todoThisWeek(entries: Entries, tasks: Task[], now: Date = new Date()): number {
   const week = isoWeekId(now);
-  return tasks.filter((t) => !isDone(entries, t.id, week)).length;
+  return tasks.filter((t) => isDueIn(t, now) && !isDone(entries, t.id, week)).length;
 }
