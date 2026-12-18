@@ -28,11 +28,11 @@ export function CasaHome({ status, onOpen }: { status: SyncStatus; onOpen: (id: 
     <div className="relative flex-1 overflow-hidden">
       <div
         className="absolute inset-0 -z-10"
-        style={{ background: "linear-gradient(180deg, #cfe4ec 0%, #cfe4ec 4%, #f3dfc4 45%, var(--color-canvas) 72%)" }}
+        style={{ background: "linear-gradient(180deg, #cfe4ec 0%, #cfe4ec 14%, #f3dfc4 50%, var(--color-canvas) 72%)" }}
         aria-hidden
       />
 
-      <div className="px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+      <div className="px-4 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
         <header className="flex items-center gap-3 pb-1">
           <Image
             src="/icon-192.png"
