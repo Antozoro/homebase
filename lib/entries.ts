@@ -32,8 +32,22 @@ export const keys = {
   bill: (id: string) => `bill:${id}`,
   /** Scadenza pagata, riferita a una data precisa (così la ripetizione si azzera da sola). */
   paid: (id: string, date: string) => `paid:${id}:${date}`,
+  /** Importo (come testo) al momento del pagamento, per lo storico dei totali. */
+  paidAmount: (id: string, date: string) => `paidamt:${id}:${date}`,
   /** Compito di pulizia (JSON: nome, chi, settimana di creazione). */
   task: (id: string) => `task:${id}`,
+  /** Impegno del calendario (JSON: titolo, data, ora, chi). */
+  event: (id: string) => `event:${id}`,
+  /** Promemoria casa (JSON: nome, data, ripetizione). Lo "fatto" usa le stesse chiavi di paid(). */
+  reminder: (id: string) => `rem:${id}`,
+  /** Desiderio o idea regalo (JSON: nome, per chi, link). */
+  wish: (id: string) => `wish:${id}`,
+  /** Desiderio preso: true oppure il nome di chi l'ha preso. */
+  /** Cosa da comprare per la casa (JSON: nome, stanza, prezzo, link). */
+  furn: (id: string) => `furn:${id}`,
+  /** Arredo comprato: true oppure il nome di chi l'ha comprato. */
+  furnBought: (id: string) => `furnbought:${id}`,
+  bought: (id: string) => `bought:${id}`,
   /** Esito di un compito in una settimana: true = fatto, "skip" = lasciato perdere. */
   done: (id: string, week: string) => `done:${id}:${week}`,
 };

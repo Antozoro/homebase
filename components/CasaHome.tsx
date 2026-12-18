@@ -2,14 +2,17 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { ChefHat, Receipt, ShoppingBasket, Sparkles } from "lucide-react";
+import { CalendarDays, ChefHat, ClipboardCheck, Gift, Sofa, Receipt, ShoppingBasket, Sparkles } from "lucide-react";
 import { SyncBadge } from "@/components/ui";
-import { dueSoonCount, toIsoDate } from "@/lib/bills";
+import { dueSoonCount, remindersDueSoon, toIsoDate } from "@/lib/bills";
+import { upcomingCounts } from "@/lib/calendar";
+import { toBuyCount } from "@/lib/wishes";
+import { furnToBuyCount } from "@/lib/furniture";
 import { listTasks, missedLastWeek, todoThisWeek } from "@/lib/cleaning";
 import type { Entries, PersonId } from "@/lib/types";
 import type { SyncStatus } from "@/lib/useHousehold";
 
-export type ModuleId = "cibo" | "spesa" | "pulizie" | "bollette";
+export type ModuleId = "cibo" | "spesa" | "pulizie" | "bollette" | "calendario" | "promemoria" | "desideri" | "arredo";
 
 interface ModuleDef {
   id: ModuleId;
@@ -25,7 +28,14 @@ const MODULES: ModuleDef[] = [
   { id: "spesa", label: "Spesa", description: "Lista della settimana", icon: ShoppingBasket, tint: "#5f8f6e" },
   { id: "pulizie", label: "Pulizie", description: "Turni settimanali", icon: Sparkles, tint: "#5a9bb8" },
   { id: "bollette", label: "Bollette", description: "Scadenze e affitto", icon: Receipt, tint: "#8a7465" },
+  { id: "calendario", label: "Calendario", description: "Impegni di tutti e due", icon: CalendarDays, tint: "#9b6bb5" },
+  { id: "promemoria", label: "Promemoria", description: "Caldaia, assicurazioni, abbonamenti", icon: ClipboardCheck, tint: "#b8923a" },
+  { id: "desideri", label: "Desideri", description: "Idee regalo e cose da prendere", icon: Gift, tint: "#d0668a" },
+  { id: "arredo", label: "Cose per casa", description: "Arredamento e acquisti per la casa", icon: Sofa, tint: "#8a6f4e" },
 ];
+
+/** "Non ora" vale finché non ricarichi l'app, anche se entri e esci dai moduli. */
+let askDismissedThisSession = false;
 
 export function CasaHome({
   status,
@@ -34,21 +44,32 @@ export function CasaHome({
   meLoaded,
   onSetMe,
   onOpen,
+  footer,
 }: {
   status: SyncStatus;
   entries: Entries;
   me: PersonId | null;
   meLoaded: boolean;
   onSetMe: (p: PersonId) => void;
+  footer?: React.ReactNode;
   onOpen: (id: ModuleId) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissedState] = useState(askDismissedThisSession);
+  const setDismissed = (v: boolean) => {
+    askDismissedThisSession = v;
+    setDismissedState(v);
+  };
   const askWho = choosing || (meLoaded && me === null && !dismissed);
   const dueSoon = dueSoonCount(entries, toIsoDate(new Date()));
   const tasks = listTasks(entries);
   const missed = missedLastWeek(entries, tasks).length;
   const todo = todoThisWeek(entries, tasks);
+  const toBuy = toBuyCount(entries);
+  const furnToBuy = furnToBuyCount(entries);
+  const remDue = remindersDueSoon(entries, toIsoDate(new Date()));
+  const cal = upcomingCounts(entries, toIsoDate(new Date()));
+  const calendarText = cal.today > 0 ? `Oggi: ${cal.today} ${cal.today === 1 ? "impegno" : "impegni"}` : cal.week > 0 ? `${cal.week} nei prossimi 7 giorni` : null;
   const cleaningText =
     missed > 0 ? `${missed} non fatte la scorsa settimana` : todo > 0 ? `${todo} da fare questa settimana` : null;
   return (
@@ -98,7 +119,15 @@ export function CasaHome({
                   ? `${dueSoon} da pagare a breve`
                   : id === "pulizie" && cleaningText
                     ? cleaningText
-                    : description}
+                    : id === "calendario" && calendarText
+                      ? calendarText
+                      : id === "promemoria" && remDue > 0
+                        ? `${remDue} da fare a breve`
+                        : id === "desideri" && toBuy > 0
+                          ? `${toBuy} da prendere`
+                          : id === "arredo" && furnToBuy > 0
+                            ? `${furnToBuy} da comprare`
+                            : description}
               </span>
             </button>
           ))}
@@ -111,6 +140,8 @@ export function CasaHome({
         >
           {me ? `Questo telefono è di ${me === "antonio" ? "Antonio" : "Gilda"} · Cambia` : "Di chi è questo telefono?"}
         </button>
+
+        {footer}
       </div>
 
       {askWho ? (

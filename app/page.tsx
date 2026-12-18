@@ -2,8 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { BolletteModule } from "@/components/BolletteModule";
+import { CalendarioModule } from "@/components/CalendarioModule";
+import { BackupCard } from "@/components/BackupCard";
+import { SyncAlert } from "@/components/SyncAlert";
 import { CasaHome, type ModuleId } from "@/components/CasaHome";
 import { CiboModule } from "@/components/CiboModule";
+import { ArredoModule } from "@/components/ArredoModule";
+import { DesideriModule } from "@/components/DesideriModule";
+import { PromemoriaModule } from "@/components/PromemoriaModule";
 import { PulizieModule } from "@/components/PulizieModule";
 import { SpesaModule } from "@/components/SpesaModule";
 import { useHousehold } from "@/lib/useHousehold";
@@ -24,14 +30,23 @@ export default function Home() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
+      <SyncAlert hs={hs} />
       {view === "casa" ? (
-        <CasaHome status={hs.status} entries={hs.entries} me={me} meLoaded={loaded} onSetMe={setMe} onOpen={setView} />
+        <CasaHome status={hs.status} entries={hs.entries} me={me} meLoaded={loaded} onSetMe={setMe} onOpen={setView} footer={<BackupCard hs={hs} />} />
       ) : view === "cibo" ? (
         <CiboModule hs={hs} onBack={() => setView("casa")} />
       ) : view === "spesa" ? (
         <SpesaModule hs={hs} onBack={() => setView("casa")} />
       ) : view === "pulizie" ? (
         <PulizieModule hs={hs} me={me} onBack={() => setView("casa")} />
+      ) : view === "arredo" ? (
+        <ArredoModule hs={hs} me={me} onBack={() => setView("casa")} />
+      ) : view === "desideri" ? (
+        <DesideriModule hs={hs} me={me} onBack={() => setView("casa")} />
+      ) : view === "promemoria" ? (
+        <PromemoriaModule hs={hs} onBack={() => setView("casa")} />
+      ) : view === "calendario" ? (
+        <CalendarioModule hs={hs} onBack={() => setView("casa")} />
       ) : view === "bollette" ? (
         <BolletteModule hs={hs} onBack={() => setView("casa")} />
       ) : null}

@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { keys } from "@/lib/entries";
 import { notifyCleaningDone } from "@/lib/push";
 import {
   WHO_LABEL,
   doneBy,
+  doneCounts,
   isDone,
   isDueIn,
   isoWeekId,
@@ -48,22 +49,53 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
   const [every, setEvery] = useState<1 | 2>(1);
   const [startNext, setStartNext] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState<Task | null>(null);
+
+  const thisCounts = doneCounts(hs.entries, allTasks, week);
+  const prevCounts = doneCounts(hs.entries, allTasks, prev);
+  const hasCounts = thisCounts.antonio + thisCounts.gilda + prevCounts.antonio + prevCounts.gilda > 0;
 
   const doneCount = tasks.filter((t) => isDone(hs.entries, t.id, week)).length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
 
+  function closeForm() {
+    setShowAdd(false);
+    setEditing(null);
+    setName("");
+    setWho("both");
+    setEvery(1);
+    setStartNext(false);
+  }
+
   function addTask() {
     const trimmed = name.trim();
     if (!trimmed) return;
+    if (editing) {
+      hs.setEntry(keys.task(editing.id), serializeTask({ ...editing, name: trimmed, who }));
+      closeForm();
+      return;
+    }
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     hs.setEntry(
       keys.task(id),
       serializeTask({ name: trimmed, who, since: week, every, anchor: weekIndex(new Date()) + (every === 2 && startNext ? 1 : 0) }),
     );
-    setName("");
-    setEvery(1);
-    setStartNext(false);
-    setShowAdd(false);
+    closeForm();
+  }
+
+  function startEdit(t: Task) {
+    setEditing(t);
+    setName(t.name);
+    setWho(t.who);
+    setShowAdd(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function removeEditing() {
+    if (!editing) return;
+    if (!window.confirm(`Eliminare "${editing.name}"?`)) return;
+    hs.setEntry(keys.task(editing.id), null);
+    closeForm();
   }
 
   /** Tocca la pillola: Insieme → Antonio → Gilda → Insieme. */
@@ -76,11 +108,6 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
   function changeEvery(t: Task) {
     const next: 1 | 2 = t.every === 1 ? 2 : 1;
     hs.setEntry(keys.task(t.id), serializeTask({ ...t, every: next, anchor: weekIndex(new Date()) }));
-  }
-
-  function remove(t: Task) {
-    if (!window.confirm(`Eliminare "${t.name}"?`)) return;
-    hs.setEntry(keys.task(t.id), null);
   }
 
   return (
@@ -131,6 +158,24 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
         <p className="mt-2 text-xs text-muted">Ogni lunedì si riparte da capo. Tocca il nome Antonio/Gilda/Insieme per cambiare chi lo fa.</p>
       </div>
 
+      {hasCounts ? (
+        <div className="mb-3 rounded-[22px] border border-line bg-surface p-4">
+          <h2 className="text-sm font-bold">Chi ha fatto cosa</h2>
+          <div className="mt-2 grid grid-cols-[1fr_auto_auto] items-center gap-x-5 gap-y-1.5 text-sm">
+            <span />
+            <span className="text-right text-xs font-semibold text-muted">Questa sett.</span>
+            <span className="text-right text-xs font-semibold text-muted">Scorsa</span>
+            {(["antonio", "gilda"] as const).map((p) => (
+              <div key={p} className="contents">
+                <span className={`font-bold ${p === "antonio" ? "text-antonio" : "text-gilda"}`}>{WHO_LABEL[p]}</span>
+                <span className="text-right text-lg font-extrabold tabular-nums">{thisCounts[p]}</span>
+                <span className="text-right text-lg font-bold text-muted tabular-nums">{prevCounts[p]}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {showAdd ? (
         <form
           onSubmit={(e) => {
@@ -157,6 +202,7 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
             <option value="antonio">Antonio</option>
             <option value="gilda">Gilda</option>
           </select>
+          {!editing ? (
           <select
             value={every}
             onChange={(e) => setEvery(Number(e.target.value) as 1 | 2)}
@@ -166,7 +212,8 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
             <option value={1}>Ogni settimana</option>
             <option value={2}>Ogni 2 settimane</option>
           </select>
-          {every === 2 ? (
+          ) : null}
+          {!editing && every === 2 ? (
             <select
               value={startNext ? "next" : "now"}
               onChange={(e) => setStartNext(e.target.value === "next")}
@@ -177,12 +224,22 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
               <option value="next">Prima volta: settimana prossima</option>
             </select>
           ) : null}
+          {editing ? (
+            <button
+              type="button"
+              onClick={removeEditing}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-bad/40 text-sm font-semibold text-bad"
+            >
+              <Trash2 size={16} aria-hidden />
+              Elimina compito
+            </button>
+          ) : null}
           <div className="flex gap-2">
-            <button type="button" onClick={() => setShowAdd(false)} className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold">
+            <button type="button" onClick={closeForm} className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold">
               Annulla
             </button>
             <button type="submit" disabled={!name.trim()} className="min-h-11 flex-1 rounded-full bg-ink text-sm font-semibold text-white disabled:opacity-40">
-              Salva
+              {editing ? "Salva modifiche" : "Salva"}
             </button>
           </div>
         </form>
@@ -252,11 +309,11 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
                   </button>
                   <button
                     type="button"
-                    onClick={() => remove(t)}
-                    aria-label={`Elimina ${t.name}`}
+                    onClick={() => startEdit(t)}
+                    aria-label={`Modifica ${t.name}`}
                     className="grid size-10 shrink-0 place-items-center rounded-full text-muted"
                   >
-                    <Trash2 size={18} aria-hidden />
+                    <Pencil size={18} aria-hidden />
                   </button>
                 </div>
               </li>
@@ -290,11 +347,11 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
                   </button>
                   <button
                     type="button"
-                    onClick={() => remove(t)}
-                    aria-label={`Elimina ${t.name}`}
+                    onClick={() => startEdit(t)}
+                    aria-label={`Modifica ${t.name}`}
                     className="grid size-10 shrink-0 place-items-center rounded-full text-muted"
                   >
-                    <Trash2 size={18} aria-hidden />
+                    <Pencil size={18} aria-hidden />
                   </button>
                 </div>
               </li>

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { buildReminders, listBillItems, todayInRome } from "@/lib/bills";
+import { buildCareReminders, buildReminders, listBillItems, listReminderItems, todayInRome } from "@/lib/bills";
+import { listTasks, missedLastWeek, todoThisWeek } from "@/lib/cleaning";
 import { HOUSEHOLD_ID } from "@/lib/config";
 import type { Entries } from "@/lib/types";
 import { configureWebPush, webpush } from "@/lib/webpush";
@@ -26,25 +27,61 @@ export async function GET(request: Request) {
   if (state.error || subs.error) return Response.json({ ok: false, error: "Lettura dati fallita" }, { status: 500 });
 
   const entries = ((state.data?.state as { entries?: Entries } | null)?.entries ?? {}) as Entries;
-  const today = todayInRome();
+  const now = new Date();
+  const today = todayInRome(now);
+  const rows = subs.data ?? [];
+
+  async function sendAll(payload: string): Promise<number> {
+    let sent = 0;
+    for (const row of rows) {
+      try {
+        await webpush.sendNotification(row.subscription, payload);
+        sent++;
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) await db.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
+      }
+    }
+    return sent;
+  }
+
+  // 1) Scadenze
   const lines = buildReminders(listBillItems(entries, today), today);
-  if (lines.length === 0) return Response.json({ ok: true, sent: 0, reason: "nessuna scadenza da ricordare" });
+  let billsSent = 0;
+  if (lines.length > 0) {
+    billsSent = await sendAll(
+      JSON.stringify({ title: lines.length === 1 ? "Scadenza" : `${lines.length} scadenze`, body: lines.join("\n"), url: "/" }),
+    );
+  }
 
-  const payload = JSON.stringify({
-    title: lines.length === 1 ? "Scadenza" : `${lines.length} scadenze`,
-    body: lines.join("\n"),
-    url: "/",
-  });
+  // 1b) Promemoria casa
+  const careLines = buildCareReminders(listReminderItems(entries, today), today);
+  let remindersSent = 0;
+  if (careLines.length > 0) {
+    remindersSent = await sendAll(
+      JSON.stringify({ title: careLines.length === 1 ? "Promemoria" : `${careLines.length} promemoria`, body: careLines.join("\n"), url: "/" }),
+    );
+  }
 
-  let sent = 0;
-  for (const row of subs.data ?? []) {
-    try {
-      await webpush.sendNotification(row.subscription, payload);
-      sent++;
-    } catch (err) {
-      const status = (err as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) await db.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
+  // 2) Il lunedì: pulizie non fatte la settimana scorsa e compiti della nuova
+  let cleaningSent = 0;
+  const isMonday = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Rome", weekday: "short" }).format(now) === "Mon";
+  if (isMonday) {
+    const tasks = listTasks(entries);
+    const todo = todoThisWeek(entries, tasks, now);
+    if (tasks.length > 0 && todo > 0) {
+      const missed = missedLastWeek(entries, tasks, now);
+      const missedText =
+        missed.length === 0 ? "Niente rimasto indietro 🎉" : `Non fatti la scorsa settimana: ${missed.map((t) => t.name).join(", ")}`;
+      cleaningSent = await sendAll(
+        JSON.stringify({
+          title: "Pulizie: nuova settimana",
+          body: `${todo} ${todo === 1 ? "compito" : "compiti"} questa settimana. ${missedText}`,
+          url: "/",
+        }),
+      );
     }
   }
-  return Response.json({ ok: true, sent, lines });
+
+  return Response.json({ ok: true, billsSent, remindersSent, cleaningSent, isMonday, lines, careLines });
 }

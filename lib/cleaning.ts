@@ -100,3 +100,13 @@ export function todoThisWeek(entries: Entries, tasks: Task[], now: Date = new Da
   const week = isoWeekId(now);
   return tasks.filter((t) => isDueIn(t, now) && !isDone(entries, t.id, week)).length;
 }
+
+/** Quanti compiti ha chiuso ciascuno in una settimana (solo quelli con il nome di chi li ha fatti). */
+export function doneCounts(entries: Entries, tasks: Task[], week: string): { antonio: number; gilda: number } {
+  const out = { antonio: 0, gilda: 0 };
+  for (const t of tasks) {
+    const who = doneBy(entries, t.id, week);
+    if (who) out[who]++;
+  }
+  return out;
+}

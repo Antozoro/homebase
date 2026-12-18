@@ -12,6 +12,7 @@ import { planPlacement } from "@/utils/menuMatcher";
 
 const LS_ENTRIES = "fpd:entries:v1";
 const LS_PLANS = "fpd:plans:v1";
+const LS_LASTSYNC = "fpd:lastsync:v1";
 
 export type SyncStatus = "local" | "syncing" | "synced" | "error";
 type StoredPlans = Partial<Record<PersonId, DietPlan>>;
@@ -44,6 +45,18 @@ export function useHousehold() {
   const [entries, setEntries] = useState<Entries>({});
   const [storedPlans, setStoredPlans] = useState<StoredPlans>({});
   const [status, setStatus] = useState<SyncStatus>(supabase ? "syncing" : "local");
+  /** Ultima sincronizzazione riuscita (ms), ricordata anche dopo la chiusura dell'app. */
+  const [lastSync, setLastSync] = useState<number | null>(null);
+  /** true dal primo errore fino alla prossima sincronizzazione riuscita (così l'avviso non lampeggia durante i tentativi). */
+  const [failing, setFailing] = useState(false);
+
+  const markSynced = useCallback(() => {
+    const now = Date.now();
+    setLastSync(now);
+    writeLocal(LS_LASTSYNC, now);
+    setFailing(false);
+    setStatus("synced");
+  }, []);
 
   const entriesRef = useRef<Entries>({});
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -77,11 +90,12 @@ export function useHousehold() {
       const remote = (state.data?.state as { entries?: Entries } | null)?.entries;
       if (remote) applyEntries(remote);
       for (const row of plans.data ?? []) if (isDietPlan(row.plan)) applyPlan(row.plan);
-      setStatus("synced");
+      markSynced();
     } catch {
+      setFailing(true);
       setStatus("error");
     }
-  }, [applyEntries, applyPlan]);
+  }, [applyEntries, applyPlan, markSynced]);
 
   /** Scrive lo stato: rilegge quello remoto, unisce e salva (così non si perdono le modifiche dell'altro telefono). */
   const push = useCallback(async () => {
@@ -103,11 +117,12 @@ export function useHousehold() {
       });
       if (upErr) throw upErr;
       applyEntries(merged);
-      setStatus("synced");
+      markSynced();
     } catch {
+      setFailing(true);
       setStatus("error");
     }
-  }, [applyEntries]);
+  }, [applyEntries, markSynced]);
 
   const scheduleSync = useCallback(() => {
     if (!supabase) return;
@@ -125,6 +140,7 @@ export function useHousehold() {
       antonio: isDietPlan(localPlans.antonio) ? localPlans.antonio : undefined,
       gilda: isDietPlan(localPlans.gilda) ? localPlans.gilda : undefined,
     });
+    setLastSync(readLocal<number | null>(LS_LASTSYNC, null));
     setReady(true);
 
     if (!supabase) return;
@@ -147,13 +163,27 @@ export function useHousehold() {
       if (document.visibilityState === "visible") void pull();
     };
     document.addEventListener("visibilitychange", onVisible);
+    // Quando torna la rete riprovo subito
+    const onOnline = () => void push();
+    window.addEventListener("online", onOnline);
 
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
       if (syncTimer.current) clearTimeout(syncTimer.current);
       void supabase?.removeChannel(channel);
     };
-  }, [pull, applyEntries, applyPlan]);
+  }, [pull, push, applyEntries, applyPlan]);
+
+  // Se la sincronizzazione è in errore, riprovo da solo ogni 30 secondi
+  useEffect(() => {
+    if (status !== "error" || !supabase) return;
+    const id = setInterval(() => void push(), 30_000);
+    return () => clearInterval(id);
+  }, [status, push]);
+
+  /** Riprova subito (pulsante "Riprova"). */
+  const retrySync = useCallback(() => void push(), [push]);
 
   /** Modifica più valori in una volta sola (una sola scrittura e una sola sincronizzazione). */
   const setEntriesBatch = useCallback(
@@ -220,7 +250,7 @@ export function useHousehold() {
   );
   const week = useMemo(() => buildWeek(plans, entries, placement), [plans, entries, placement]);
 
-  return { ready, entries, plans, storedPlans, week, status, setEntry, setEntries: setEntriesBatch, savePlan, hasCloud: supabase !== null };
+  return { ready, entries, plans, storedPlans, week, status, failing, lastSync, retrySync, setEntry, setEntries: setEntriesBatch, savePlan, hasCloud: supabase !== null };
 }
 
 export type Household = ReturnType<typeof useHousehold>;
