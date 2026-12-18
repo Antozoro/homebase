@@ -61,7 +61,7 @@ export function CiboModule({ hs, onBack }: { hs: Household; onBack: () => void }
         <SyncBadge status={hs.status} />
       </header>
 
-      <main className="flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+      <main className="flex-1 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
         {!hs.ready ? (
           <p className="py-10 text-center text-sm text-muted" role="status">
             Carico i piani
