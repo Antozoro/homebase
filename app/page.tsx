@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CasaHome, type ModuleId } from "@/components/CasaHome";
 import { CiboModule } from "@/components/CiboModule";
+import { SpesaModule } from "@/components/SpesaModule";
 import { useHousehold } from "@/lib/useHousehold";
 
 type View = "casa" | ModuleId;
@@ -17,6 +18,8 @@ export default function Home() {
         <CasaHome status={hs.status} onOpen={setView} />
       ) : view === "cibo" ? (
         <CiboModule hs={hs} onBack={() => setView("casa")} />
+      ) : view === "spesa" ? (
+        <SpesaModule hs={hs} onBack={() => setView("casa")} />
       ) : null}
     </div>
   );

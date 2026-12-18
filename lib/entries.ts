@@ -22,7 +22,29 @@ export const keys = {
   note: (person: PersonId, day: number, meal: "pranzo" | "cena") => `note:${person}:${day}:${meal}`,
   /** Verdura scelta per un pasto. */
   veg: (person: PersonId, day: number, meal: "pranzo" | "cena") => `veg:${person}:${day}:${meal}`,
+  /** Articolo aggiunto a mano alla lista della spesa (non legato al piano). */
+  custom: (id: string) => `custom:${id}`,
+  /** Nasconde dalla lista della spesa un ingrediente che viene dal menù. */
+  hidden: (itemKey: string) => `hide:${itemKey}`,
+  /** Settimana (ISO) a cui si riferiscono le spunte attuali della spesa. */
+  checkWeek: "check-week",
 };
+
+/** Articoli aggiunti a mano alla lista della spesa. */
+export function listCustomItems(entries: Entries): { id: string; name: string }[] {
+  const out: { id: string; name: string }[] = [];
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!key.startsWith("custom:")) continue;
+    if (typeof entry.v !== "string" || !entry.v) continue;
+    out.push({ id: key.slice("custom:".length), name: entry.v });
+  }
+  return out;
+}
+
+/** true se un ingrediente del menù è stato tolto a mano dalla lista della spesa. */
+export function isHiddenItem(entries: Entries, itemKey: string): boolean {
+  return getValue(entries, keys.hidden(itemKey)) === true;
+}
 
 /** Unisce due stati: per ogni chiave vince il valore più recente. */
 export function mergeEntries(a: Entries, b: Entries): Entries {

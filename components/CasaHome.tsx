@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { ChefHat, Receipt, Sparkles } from "lucide-react";
+import { ChefHat, Receipt, ShoppingBasket, Sparkles } from "lucide-react";
 import { SyncBadge } from "@/components/ui";
 import type { SyncStatus } from "@/lib/useHousehold";
 
-export type ModuleId = "cibo" | "pulizie" | "bollette";
+export type ModuleId = "cibo" | "spesa" | "pulizie" | "bollette";
 
 interface ModuleDef {
   id: ModuleId;
@@ -17,7 +17,8 @@ interface ModuleDef {
 }
 
 const MODULES: ModuleDef[] = [
-  { id: "cibo", label: "Cibo", description: "Piani, cucina e spesa", icon: ChefHat, tint: "#b6694c" },
+  { id: "cibo", label: "Cibo", description: "Piani e cucina", icon: ChefHat, tint: "#b6694c" },
+  { id: "spesa", label: "Spesa", description: "Lista della settimana", icon: ShoppingBasket, tint: "#5f8f6e" },
   { id: "pulizie", label: "Pulizie", description: "In arrivo", icon: Sparkles, tint: "#5a9bb8", comingSoon: true },
   { id: "bollette", label: "Bollette", description: "In arrivo", icon: Receipt, tint: "#8a7465", comingSoon: true },
 ];
@@ -27,7 +28,7 @@ export function CasaHome({ status, onOpen }: { status: SyncStatus; onOpen: (id: 
     <div className="relative flex-1 overflow-hidden">
       <div
         className="absolute inset-0 -z-10"
-        style={{ background: "linear-gradient(180deg, #bcdce8 0%, #f3dfc4 42%, #f7f0e4 72%)" }}
+        style={{ background: "linear-gradient(180deg, #cfe4ec 0%, #cfe4ec 4%, #f3dfc4 45%, var(--color-canvas) 72%)" }}
         aria-hidden
       />
 
@@ -42,8 +43,8 @@ export function CasaHome({ status, onOpen }: { status: SyncStatus; onOpen: (id: 
             className="rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.12)]"
           />
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#4a332a]">Homebase</h1>
-            <p className="text-sm text-[#7a6450]">Antonio &amp; Gilda</p>
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink">Homebase</h1>
+            <p className="text-sm text-muted">Antonio &amp; Gilda</p>
           </div>
           <SyncBadge status={status} />
         </header>
@@ -64,8 +65,8 @@ export function CasaHome({ status, onOpen }: { status: SyncStatus; onOpen: (id: 
               >
                 <Icon size={22} aria-hidden />
               </span>
-              <span className="text-base font-bold text-[#4a332a]">{label}</span>
-              <span className="text-xs text-[#7a6450]">{description}</span>
+              <span className="text-base font-bold text-ink">{label}</span>
+              <span className="text-xs text-muted">{description}</span>
             </button>
           ))}
         </div>

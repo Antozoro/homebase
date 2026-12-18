@@ -1,21 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, ChefHat, ChevronLeft, FileUp, ShoppingBasket } from "lucide-react";
+import { CalendarDays, ChefHat, ChevronLeft, FileUp } from "lucide-react";
 import { KitchenView } from "@/components/KitchenView";
 import { MenuView } from "@/components/MenuView";
 import { PlansView } from "@/components/PlansView";
-import { ShoppingView } from "@/components/ShoppingView";
 import { SyncBadge } from "@/components/ui";
 import type { MealId } from "@/lib/types";
 import type { Household } from "@/lib/useHousehold";
 
-type Tab = "cucina" | "menu" | "spesa" | "piani";
+type Tab = "cucina" | "menu" | "piani";
 
 const TABS: { id: Tab; label: string; icon: typeof ChefHat }[] = [
   { id: "cucina", label: "In cucina", icon: ChefHat },
   { id: "menu", label: "Menù", icon: CalendarDays },
-  { id: "spesa", label: "Spesa", icon: ShoppingBasket },
   { id: "piani", label: "Piani", icon: FileUp },
 ];
 
@@ -48,7 +46,7 @@ export function CiboModule({ hs, onBack }: { hs: Household; onBack: () => void }
 
   return (
     <div className="flex min-h-dvh flex-1 flex-col">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-canvas/90 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 backdrop-blur">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-[#cfe4ec] px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -72,8 +70,6 @@ export function CiboModule({ hs, onBack }: { hs: Household; onBack: () => void }
           <KitchenView hs={hs} day={day} meal={meal} onDay={setDay} onMeal={setMeal} today={today} />
         ) : tab === "menu" ? (
           <MenuView hs={hs} today={today} />
-        ) : tab === "spesa" ? (
-          <ShoppingView hs={hs} />
         ) : (
           <PlansView hs={hs} />
         )}

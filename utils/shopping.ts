@@ -43,10 +43,10 @@ export function buildVegetables(entries: Entries): string[] {
 }
 
 /** Testo formattato della lista della spesa, pronto da condividere (es. su WhatsApp). */
-export function buildShoppingText(items: ShoppingItem[], vegetables: string[]): string {
+export function buildShoppingText(items: { name: string; grams?: number }[], vegetables: string[]): string {
   const lines: string[] = ["🛒 Spesa della settimana", ""];
   for (const item of items) {
-    lines.push(`• ${item.name} – ${formatGrams(item.grams)}`);
+    lines.push(item.grams != null ? `• ${item.name} – ${formatGrams(item.grams)}` : `• ${item.name}`);
   }
   if (vegetables.length > 0) {
     lines.push("", "🥬 Verdure");
