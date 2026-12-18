@@ -74,7 +74,17 @@ export function serializeTask(t: Omit<Task, "id">): string {
   return JSON.stringify({ name: t.name, who: t.who, since: t.since, every: t.every, anchor: t.anchor });
 }
 
-export const isDone = (entries: Entries, id: string, week: string) => getValue(entries, keys.done(id, week)) === true;
+/** Fatto: true (senza nome, dati vecchi) oppure il nome di chi l'ha fatto. */
+export function isDone(entries: Entries, id: string, week: string): boolean {
+  const v = getValue(entries, keys.done(id, week));
+  return v === true || v === "antonio" || v === "gilda";
+}
+
+/** Chi ha fatto il compito in quella settimana, se si sa. */
+export function doneBy(entries: Entries, id: string, week: string): "antonio" | "gilda" | undefined {
+  const v = getValue(entries, keys.done(id, week));
+  return v === "antonio" || v === "gilda" ? v : undefined;
+}
 export const isSkipped = (entries: Entries, id: string, week: string) => getValue(entries, keys.done(id, week)) === "skip";
 
 /** I compiti della settimana scorsa che nessuno ha fatto né messo da parte. */

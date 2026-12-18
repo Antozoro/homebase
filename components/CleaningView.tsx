@@ -5,6 +5,7 @@ import { Check, Plus, Trash2, X } from "lucide-react";
 import { keys } from "@/lib/entries";
 import {
   WHO_LABEL,
+  doneBy,
   isDone,
   isDueIn,
   isoWeekId,
@@ -16,6 +17,7 @@ import {
   type Who,
   weekIndex,
 } from "@/lib/cleaning";
+import type { PersonId } from "@/lib/types";
 import type { Household } from "@/lib/useHousehold";
 
 const WHO_STYLE: Record<Who, string> = {
@@ -30,7 +32,7 @@ function WhoChip({ who }: { who: Who }) {
   );
 }
 
-export function CleaningView({ hs }: { hs: Household }) {
+export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null }) {
   const now = new Date();
   const week = isoWeekId(now);
   const prev = prevWeekId(now);
@@ -93,7 +95,7 @@ export function CleaningView({ hs }: { hs: Household }) {
               <li key={t.id} className={`flex min-h-12 items-center gap-2 ${idx > 0 ? "border-t border-line" : ""}`}>
                 <button
                   type="button"
-                  onClick={() => hs.setEntry(keys.done(t.id, prev), true)}
+                  onClick={() => hs.setEntry(keys.done(t.id, prev), me ?? true)}
                   className="flex min-h-12 flex-1 items-center gap-2.5 text-left"
                 >
                   <span className="size-5 shrink-0 rounded-full border-2 border-warn" />
@@ -206,7 +208,7 @@ export function CleaningView({ hs }: { hs: Household }) {
                     type="button"
                     role="checkbox"
                     aria-checked={done}
-                    onClick={() => hs.setEntry(keys.done(t.id, week), !done)}
+                    onClick={() => hs.setEntry(keys.done(t.id, week), done ? false : (me ?? true))}
                     className="flex min-h-14 flex-1 items-center gap-3 text-left"
                   >
                     <span
@@ -216,8 +218,13 @@ export function CleaningView({ hs }: { hs: Household }) {
                     >
                       {done ? <Check size={14} strokeWidth={3} aria-hidden /> : null}
                     </span>
-                    <span className={`min-w-0 flex-1 truncate font-semibold ${done ? "text-muted line-through" : ""}`}>
-                      {t.name}
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate font-semibold ${done ? "text-muted line-through" : ""}`}>
+                        {t.name}
+                      </span>
+                      {done && doneBy(hs.entries, t.id, week) ? (
+                        <span className="block text-xs text-muted">Fatto da {WHO_LABEL[doneBy(hs.entries, t.id, week)!]}</span>
+                      ) : null}
                     </span>
                   </button>
                   <button

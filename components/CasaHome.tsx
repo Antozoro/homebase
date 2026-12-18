@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
 import { ChefHat, Receipt, ShoppingBasket, Sparkles } from "lucide-react";
 import { SyncBadge } from "@/components/ui";
 import { dueSoonCount, toIsoDate } from "@/lib/bills";
 import { listTasks, missedLastWeek, todoThisWeek } from "@/lib/cleaning";
-import type { Entries } from "@/lib/types";
+import type { Entries, PersonId } from "@/lib/types";
 import type { SyncStatus } from "@/lib/useHousehold";
 
 export type ModuleId = "cibo" | "spesa" | "pulizie" | "bollette";
@@ -29,12 +30,21 @@ const MODULES: ModuleDef[] = [
 export function CasaHome({
   status,
   entries,
+  me,
+  meLoaded,
+  onSetMe,
   onOpen,
 }: {
   status: SyncStatus;
   entries: Entries;
+  me: PersonId | null;
+  meLoaded: boolean;
+  onSetMe: (p: PersonId) => void;
   onOpen: (id: ModuleId) => void;
 }) {
+  const [choosing, setChoosing] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const askWho = choosing || (meLoaded && me === null && !dismissed);
   const dueSoon = dueSoonCount(entries, toIsoDate(new Date()));
   const tasks = listTasks(entries);
   const missed = missedLastWeek(entries, tasks).length;
@@ -93,7 +103,54 @@ export function CasaHome({
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setChoosing(true)}
+          className="mt-5 w-full text-center text-xs text-muted"
+        >
+          {me ? `Questo telefono è di ${me === "antonio" ? "Antonio" : "Gilda"} · Cambia` : "Di chi è questo telefono?"}
+        </button>
       </div>
+
+      {askWho ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Di chi è questo telefono?"
+          className="fixed inset-0 z-30 grid place-items-center bg-ink/50 p-6"
+        >
+          <div className="w-full max-w-sm rounded-[24px] bg-surface p-5 shadow-xl">
+            <h2 className="text-lg font-extrabold">Di chi è questo telefono?</h2>
+            <p className="mt-1 text-sm text-muted">Serve per segnare chi fa le cose, ad esempio chi chiude un compito.</p>
+            <div className="mt-4 grid gap-2">
+              {(["antonio", "gilda"] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => {
+                    onSetMe(p);
+                    setChoosing(false);
+                  }}
+                  className={`min-h-12 rounded-full text-base font-bold text-white ${p === "antonio" ? "bg-antonio" : "bg-gilda"}`}
+                >
+                  Sono {p === "antonio" ? "Antonio" : "Gilda"}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setChoosing(false);
+                  setDismissed(true);
+                }}
+                className="min-h-10 text-sm font-semibold text-muted"
+              >
+                Non ora
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
