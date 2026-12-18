@@ -39,3 +39,6 @@ create policy "anon read push" on public.push_subscriptions for select to anon u
 create policy "anon insert push" on public.push_subscriptions for insert to anon with check (true);
 create policy "anon update push" on public.push_subscriptions for update to anon using (true) with check (true);
 create policy "anon delete push" on public.push_subscriptions for delete to anon using (true);
+
+-- Di chi è il telefono che ha attivato le notifiche (serve per avvisare "l'altro").
+alter table public.push_subscriptions add column person text check (person in ('antonio', 'gilda'));

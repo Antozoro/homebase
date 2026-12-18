@@ -5,6 +5,16 @@ import type { PersonId } from "./types";
 
 const KEY = "fpd:me:v1";
 
+/** Legge dal telefono di chi è, senza passare da React. */
+export function readStoredMe(): PersonId | null {
+  try {
+    const v = window.localStorage.getItem(KEY);
+    return v === "antonio" || v === "gilda" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Di chi è questo telefono (Antonio o Gilda). Resta salvato solo su questo telefono. */
 export function useMe() {
   const [me, setMeState] = useState<PersonId | null>(null);

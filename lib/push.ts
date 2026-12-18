@@ -1,4 +1,6 @@
 import { supabase } from "./supabase";
+import { readStoredMe } from "./useMe";
+import type { PersonId } from "./types";
 
 export const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -53,7 +55,7 @@ export async function enablePush(): Promise<EnableResult> {
     if (!supabase) return "error";
     const { error } = await supabase
       .from("push_subscriptions")
-      .upsert({ endpoint: sub.endpoint, subscription: sub.toJSON() });
+      .upsert({ endpoint: sub.endpoint, subscription: sub.toJSON(), person: readStoredMe() });
     return error ? "error" : "ok";
   } catch {
     return "error";
@@ -65,4 +67,24 @@ export async function disablePush(): Promise<void> {
   if (!sub) return;
   await supabase?.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
   await sub.unsubscribe();
+}
+
+/** Aggiorna di chi è questo telefono nella sottoscrizione già attiva (se c'è). */
+export async function savePushPerson(person: PersonId): Promise<void> {
+  try {
+    const sub = await currentSubscription();
+    if (!sub || !supabase) return;
+    await supabase.from("push_subscriptions").update({ person }).eq("endpoint", sub.endpoint);
+  } catch {
+    /* non è grave: si riprova alla prossima apertura */
+  }
+}
+
+/** Avvisa l'altro che hai chiuso un compito di pulizia. Non blocca nulla se fallisce. */
+export function notifyCleaningDone(from: PersonId, task: string, caughtUp = false): void {
+  void fetch("/api/push/notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, task, caughtUp }),
+  }).catch(() => {});
 }

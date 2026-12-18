@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { keys } from "@/lib/entries";
+import { notifyCleaningDone } from "@/lib/push";
 import {
   WHO_LABEL,
   doneBy,
@@ -95,7 +96,10 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
               <li key={t.id} className={`flex min-h-12 items-center gap-2 ${idx > 0 ? "border-t border-line" : ""}`}>
                 <button
                   type="button"
-                  onClick={() => hs.setEntry(keys.done(t.id, prev), me ?? true)}
+                  onClick={() => {
+                    hs.setEntry(keys.done(t.id, prev), me ?? true);
+                    if (me) notifyCleaningDone(me, t.name, true);
+                  }}
                   className="flex min-h-12 flex-1 items-center gap-2.5 text-left"
                 >
                   <span className="size-5 shrink-0 rounded-full border-2 border-warn" />
@@ -208,7 +212,10 @@ export function CleaningView({ hs, me }: { hs: Household; me: PersonId | null })
                     type="button"
                     role="checkbox"
                     aria-checked={done}
-                    onClick={() => hs.setEntry(keys.done(t.id, week), done ? false : (me ?? true))}
+                    onClick={() => {
+                      hs.setEntry(keys.done(t.id, week), done ? false : (me ?? true));
+                      if (!done && me) notifyCleaningDone(me, t.name);
+                    }}
                     className="flex min-h-14 flex-1 items-center gap-3 text-left"
                   >
                     <span
