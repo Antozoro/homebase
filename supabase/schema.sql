@@ -25,3 +25,17 @@ create policy "anon update state" on public.household_state for update to anon u
 
 alter publication supabase_realtime add table public.plans;
 alter publication supabase_realtime add table public.household_state;
+
+-- Notifiche push: un record per ogni telefono che le ha attivate.
+create table public.push_subscriptions (
+  endpoint text primary key,
+  subscription jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.push_subscriptions enable row level security;
+
+create policy "anon read push" on public.push_subscriptions for select to anon using (true);
+create policy "anon insert push" on public.push_subscriptions for insert to anon with check (true);
+create policy "anon update push" on public.push_subscriptions for update to anon using (true) with check (true);
+create policy "anon delete push" on public.push_subscriptions for delete to anon using (true);

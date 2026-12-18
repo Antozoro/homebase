@@ -118,3 +118,28 @@ export function listBillItems(entries: Entries, today: string): BillItem[] {
 export function dueSoonCount(entries: Entries, today: string): number {
   return listBillItems(entries, today).filter((i) => !i.paid && daysUntil(i.due, today) <= 30).length;
 }
+
+/** Oggi in Italia, "AAAA-MM-GG" (il server di Vercel lavora in UTC). */
+export function todayInRome(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/**
+ * Le righe da mettere nella notifica del mattino: scadute (ogni giorno finché non le paghi),
+ * in scadenza oggi, domani e tra 3 giorni.
+ */
+export function buildReminders(items: BillItem[], today: string): string[] {
+  const lines: { n: number; text: string }[] = [];
+  for (const item of items) {
+    if (item.paid) continue;
+    const n = daysUntil(item.due, today);
+    const amount = item.bill.amount != null ? ` (${item.bill.amount.toLocaleString("it-IT", { style: "currency", currency: "EUR" })})` : "";
+    let when: string | null = null;
+    if (n < 0) when = n === -1 ? "è scaduta ieri" : `è scaduta da ${-n} giorni`;
+    else if (n === 0) when = "scade oggi";
+    else if (n === 1) when = "scade domani";
+    else if (n === 3) when = "scade tra 3 giorni";
+    if (when) lines.push({ n, text: `${item.bill.name}${amount} ${when}` });
+  }
+  return lines.sort((a, b) => a.n - b.n).map((l) => l.text);
+}

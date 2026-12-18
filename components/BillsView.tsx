@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
+import { NotificationCard } from "@/components/NotificationCard";
 import { keys } from "@/lib/entries";
 import { REPEATS, daysUntil, listBillItems, serializeBill, toIsoDate, type BillItem, type Repeat } from "@/lib/bills";
 import type { Household } from "@/lib/useHousehold";
@@ -221,6 +222,8 @@ export function BillsView({ hs }: { hs: Household }) {
           <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">{paid.map(renderRow)}</ul>
         </>
       ) : null}
+
+      <NotificationCard />
     </section>
   );
 }

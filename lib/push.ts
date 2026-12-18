@@ -1,0 +1,68 @@
+import { supabase } from "./supabase";
+
+export const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+
+function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+export type PushSupport = "ok" | "needs-install" | "unsupported";
+
+/** Su iPhone le notifiche funzionano solo se l'app è aperta dalla schermata Home. */
+export function pushSupport(): PushSupport {
+  if (typeof window === "undefined") return "unsupported";
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (ios && !standalone) return "needs-install";
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported";
+  return "ok";
+}
+
+async function registration(): Promise<ServiceWorkerRegistration> {
+  await navigator.serviceWorker.register("/sw.js");
+  return navigator.serviceWorker.ready;
+}
+
+/** La sottoscrizione di questo telefono, se già attiva. */
+export async function currentSubscription(): Promise<PushSubscription | null> {
+  if (pushSupport() !== "ok") return null;
+  const reg = await registration();
+  return reg.pushManager.getSubscription();
+}
+
+export type EnableResult = "ok" | "denied" | "error";
+
+/** Va chiamata da un tocco dell'utente (richiesta di iOS). */
+export async function enablePush(): Promise<EnableResult> {
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return "denied";
+    const reg = await registration();
+    const sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+      }));
+    if (!supabase) return "error";
+    const { error } = await supabase
+      .from("push_subscriptions")
+      .upsert({ endpoint: sub.endpoint, subscription: sub.toJSON() });
+    return error ? "error" : "ok";
+  } catch {
+    return "error";
+  }
+}
+
+export async function disablePush(): Promise<void> {
+  const sub = await currentSubscription();
+  if (!sub) return;
+  await supabase?.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+  await sub.unsubscribe();
+}
