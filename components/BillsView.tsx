@@ -1,23 +1,53 @@
 "use client";
 
+import { notifyEvent } from "@/lib/push";
+import type { PersonId } from "@/lib/types";
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { NotificationCard } from "@/components/NotificationCard";
 import { keys } from "@/lib/entries";
-import { REPEATS, daysUntil, listBillItems, paidTotals, serializeBill, toIsoDate, type BillItem, type Repeat } from "@/lib/bills";
+import {
+  REPEATS,
+  daysUntil,
+  listBillItems,
+  paidTotals,
+  serializeBill,
+  toIsoDate,
+  type BillItem,
+  type Repeat,
+} from "@/lib/bills";
 import type { Household } from "@/lib/useHousehold";
 
-const euro = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+const euro = (n: number) =>
+  n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 
 function formatDate(s: string): string {
   const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString("it-IT", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
-function whenLabel(item: BillItem, today: string): { text: string; tone: "bad" | "warn" | "muted" | "ok" } {
+function whenLabel(
+  item: BillItem,
+  today: string,
+): { text: string; tone: "bad" | "warn" | "muted" | "ok" } {
   if (item.paid) return { text: "Pagata", tone: "ok" };
   const n = daysUntil(item.due, today);
-  if (n < 0) return { text: n === -1 ? "Scaduta ieri" : `Scaduta da ${-n} giorni`, tone: "bad" };
+  if (n < 0)
+    return {
+      text: n === -1 ? "Scaduta ieri" : `Scaduta da ${-n} giorni`,
+      tone: "bad",
+    };
   if (n === 0) return { text: "Scade oggi", tone: "bad" };
   if (n === 1) return { text: "Scade domani", tone: "warn" };
   if (n <= 7) return { text: `Scade tra ${n} giorni`, tone: "warn" };
@@ -31,9 +61,12 @@ const TONE: Record<string, string> = {
   ok: "text-ok",
 };
 
-export function BillsView({ hs }: { hs: Household }) {
+export function BillsView({ hs, me }: { hs: Household; me: PersonId | null }) {
   const today = toIsoDate(new Date());
-  const items = useMemo(() => listBillItems(hs.entries, today), [hs.entries, today]);
+  const items = useMemo(
+    () => listBillItems(hs.entries, today),
+    [hs.entries, today],
+  );
 
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -42,22 +75,46 @@ export function BillsView({ hs }: { hs: Household }) {
   const [showAdd, setShowAdd] = useState(false);
   const [showTotals, setShowTotals] = useState(false);
   const [year, setYear] = useState(() => new Date().getFullYear());
-  const [editing, setEditing] = useState<{ id: string; due: string; origDate: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string;
+    due: string;
+    origDate: string;
+  } | null>(null);
 
   const totals = useMemo(() => paidTotals(hs.entries), [hs.entries]);
   const yearTotal = Object.entries(totals.byMonth)
     .filter(([m]) => m.startsWith(String(year)))
     .reduce((sum, [, v]) => sum + v, 0);
-  const MONTHS = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
+  const MONTHS = [
+    "Gennaio",
+    "Febbraio",
+    "Marzo",
+    "Aprile",
+    "Maggio",
+    "Giugno",
+    "Luglio",
+    "Agosto",
+    "Settembre",
+    "Ottobre",
+    "Novembre",
+    "Dicembre",
+  ];
   const minYear = Math.min(new Date().getFullYear(), ...totals.years);
   const maxYear = Math.max(new Date().getFullYear(), ...totals.years);
 
-  const toPay = items.filter((i) => !i.paid).sort((a, b) => a.due.localeCompare(b.due));
-  const paid = items.filter((i) => i.paid).sort((a, b) => a.due.localeCompare(b.due));
+  const toPay = items
+    .filter((i) => !i.paid)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const paid = items
+    .filter((i) => i.paid)
+    .sort((a, b) => a.due.localeCompare(b.due));
 
   const monthKey = today.slice(0, 7);
   const dueThisMonth = toPay.filter((i) => i.due.slice(0, 7) <= monthKey);
-  const monthTotal = dueThisMonth.reduce((sum, i) => sum + (i.bill.amount ?? 0), 0);
+  const monthTotal = dueThisMonth.reduce(
+    (sum, i) => sum + (i.bill.amount ?? 0),
+    0,
+  );
 
   function closeForm() {
     setShowAdd(false);
@@ -72,20 +129,32 @@ export function BillsView({ hs }: { hs: Household }) {
     const trimmed = name.trim();
     if (!trimmed || !date) return;
     const parsed = parseFloat(amount.replace(",", "."));
-    const id = editing?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const id =
+      editing?.id ??
+      `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     // se non hai toccato la data, resta quella originale (evita di spostare il giorno dei mesi corti)
     const finalDate = editing && date === editing.due ? editing.origDate : date;
     hs.setEntry(
       keys.bill(id),
-      serializeBill({ name: trimmed, amount: Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined, date: finalDate, repeat }),
+      serializeBill({
+        name: trimmed,
+        amount: Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined,
+        date: finalDate,
+        repeat,
+      }),
     );
+    if (!editing) notifyEvent(me, "bill_added", trimmed);
     closeForm();
   }
 
   function startEdit(item: BillItem) {
     setEditing({ id: item.bill.id, due: item.due, origDate: item.bill.date });
     setName(item.bill.name);
-    setAmount(item.bill.amount != null ? String(item.bill.amount).replace(".", ",") : "");
+    setAmount(
+      item.bill.amount != null
+        ? String(item.bill.amount).replace(".", ",")
+        : "",
+    );
     setDate(item.due);
     setRepeat(item.bill.repeat);
     setShowAdd(true);
@@ -105,12 +174,14 @@ export function BillsView({ hs }: { hs: Household }) {
         [pk, true],
         [ak, item.bill.amount != null ? String(item.bill.amount) : null],
       ]);
+      notifyEvent(me, "bill_paid", item.bill.name);
     }
   }
 
   function removeEditing() {
     if (!editing) return;
-    if (!window.confirm(`Eliminare "${name.trim() || "questa scadenza"}"?`)) return;
+    if (!window.confirm(`Eliminare "${name.trim() || "questa scadenza"}"?`))
+      return;
     hs.setEntry(keys.bill(editing.id), null);
     closeForm();
   }
@@ -134,19 +205,30 @@ export function BillsView({ hs }: { hs: Household }) {
                 item.paid ? "border-ok bg-ok text-white" : "border-line"
               }`}
             >
-              {item.paid ? <Check size={14} strokeWidth={3} aria-hidden /> : null}
+              {item.paid ? (
+                <Check size={14} strokeWidth={3} aria-hidden />
+              ) : null}
             </span>
             <span className="min-w-0 flex-1">
-              <span className={`block truncate font-semibold ${item.paid ? "text-muted line-through" : ""}`}>
+              <span
+                className={`block truncate font-semibold ${item.paid ? "text-muted line-through" : ""}`}
+              >
                 {item.bill.name}
               </span>
               <span className={`block text-xs font-medium ${TONE[when.tone]}`}>
                 {when.text}
-                {item.bill.repeat !== "once" ? <span className="text-muted"> · {repeatLabel.toLowerCase()}</span> : null}
+                {item.bill.repeat !== "once" ? (
+                  <span className="text-muted">
+                    {" "}
+                    · {repeatLabel.toLowerCase()}
+                  </span>
+                ) : null}
               </span>
             </span>
             {item.bill.amount != null ? (
-              <span className="shrink-0 font-bold tabular-nums">{euro(item.bill.amount)}</span>
+              <span className="shrink-0 font-bold tabular-nums">
+                {euro(item.bill.amount)}
+              </span>
             ) : null}
           </button>
           <button
@@ -165,8 +247,12 @@ export function BillsView({ hs }: { hs: Household }) {
   return (
     <section aria-label="Bollette e scadenze">
       <div className="mb-3 rounded-[22px] border border-line bg-surface p-4">
-        <p className="text-xs font-semibold tracking-wide text-muted uppercase">Da pagare questo mese</p>
-        <p className="mt-1 text-3xl font-extrabold tracking-tight">{euro(monthTotal)}</p>
+        <p className="text-xs font-semibold tracking-wide text-muted uppercase">
+          Da pagare questo mese
+        </p>
+        <p className="mt-1 text-3xl font-extrabold tracking-tight">
+          {euro(monthTotal)}
+        </p>
         <p className="mt-1 text-sm text-muted">
           {dueThisMonth.length === 0
             ? "Nessuna scadenza in sospeso"
@@ -232,7 +318,11 @@ export function BillsView({ hs }: { hs: Household }) {
             </button>
           ) : null}
           <div className="flex gap-2">
-            <button type="button" onClick={closeForm} className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold">
+            <button
+              type="button"
+              onClick={closeForm}
+              className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold"
+            >
               Annulla
             </button>
             <button
@@ -256,20 +346,26 @@ export function BillsView({ hs }: { hs: Household }) {
       )}
 
       {items.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">Nessuna scadenza. Aggiungi l&apos;affitto o la prima bolletta.</p>
+        <p className="py-8 text-center text-sm text-muted">
+          Nessuna scadenza. Aggiungi l&apos;affitto o la prima bolletta.
+        </p>
       ) : null}
 
       {toPay.length > 0 ? (
         <>
           <h2 className="mb-1.5 px-1 text-sm font-bold">Da pagare</h2>
-          <ul className="mb-4 overflow-hidden rounded-[22px] border border-line bg-surface">{toPay.map(renderRow)}</ul>
+          <ul className="mb-4 overflow-hidden rounded-[22px] border border-line bg-surface">
+            {toPay.map(renderRow)}
+          </ul>
         </>
       ) : null}
 
       {paid.length > 0 ? (
         <>
           <h2 className="mb-1.5 px-1 text-sm font-bold">Pagate</h2>
-          <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">{paid.map(renderRow)}</ul>
+          <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">
+            {paid.map(renderRow)}
+          </ul>
         </>
       ) : null}
 
@@ -282,7 +378,9 @@ export function BillsView({ hs }: { hs: Household }) {
             className="flex w-full items-center justify-between text-left"
           >
             <span className="text-sm font-bold">Totali pagati</span>
-            <span className="text-sm text-muted">{showTotals ? "Chiudi" : "Mostra"}</span>
+            <span className="text-sm text-muted">
+              {showTotals ? "Chiudi" : "Mostra"}
+            </span>
           </button>
           {showTotals ? (
             <div className="mt-3">
@@ -297,8 +395,12 @@ export function BillsView({ hs }: { hs: Household }) {
                   <ChevronLeft size={20} aria-hidden />
                 </button>
                 <div className="text-center">
-                  <p className="text-xs font-semibold tracking-wide text-muted uppercase">Totale {year}</p>
-                  <p className="text-2xl font-extrabold tracking-tight">{euro(yearTotal)}</p>
+                  <p className="text-xs font-semibold tracking-wide text-muted uppercase">
+                    Totale {year}
+                  </p>
+                  <p className="text-2xl font-extrabold tracking-tight">
+                    {euro(yearTotal)}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -312,16 +414,33 @@ export function BillsView({ hs }: { hs: Household }) {
               </div>
               <ul className="mt-3">
                 {MONTHS.map((name, i) => {
-                  const total = totals.byMonth[`${year}-${String(i + 1).padStart(2, "0")}`] ?? 0;
+                  const total =
+                    totals.byMonth[
+                      `${year}-${String(i + 1).padStart(2, "0")}`
+                    ] ?? 0;
                   return (
-                    <li key={name} className={`flex items-center justify-between py-2 text-sm ${i > 0 ? "border-t border-line" : ""}`}>
-                      <span className={total > 0 ? "font-semibold" : "text-muted"}>{name}</span>
-                      <span className={`tabular-nums ${total > 0 ? "font-bold" : "text-muted"}`}>{total > 0 ? euro(total) : "—"}</span>
+                    <li
+                      key={name}
+                      className={`flex items-center justify-between py-2 text-sm ${i > 0 ? "border-t border-line" : ""}`}
+                    >
+                      <span
+                        className={total > 0 ? "font-semibold" : "text-muted"}
+                      >
+                        {name}
+                      </span>
+                      <span
+                        className={`tabular-nums ${total > 0 ? "font-bold" : "text-muted"}`}
+                      >
+                        {total > 0 ? euro(total) : "—"}
+                      </span>
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-2 text-xs text-muted">Conta le scadenze segnate come pagate, nel mese in cui scadevano.</p>
+              <p className="mt-2 text-xs text-muted">
+                Conta le scadenze segnate come pagate, nel mese in cui
+                scadevano.
+              </p>
             </div>
           ) : null}
         </div>

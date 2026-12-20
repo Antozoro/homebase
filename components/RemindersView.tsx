@@ -1,39 +1,77 @@
 "use client";
 
+import { notifyEvent } from "@/lib/push";
+import type { PersonId } from "@/lib/types";
 import { useMemo, useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { NotificationCard } from "@/components/NotificationCard";
-import { REPEATS, daysUntil, listReminderItems, serializeBill, toIsoDate, type BillItem, type Repeat } from "@/lib/bills";
+import {
+  REPEATS,
+  daysUntil,
+  listReminderItems,
+  serializeBill,
+  toIsoDate,
+  type BillItem,
+  type Repeat,
+} from "@/lib/bills";
 import { keys } from "@/lib/entries";
 import type { Household } from "@/lib/useHousehold";
 
 function formatDate(s: string): string {
   const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString("it-IT", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
-function whenLabel(item: BillItem, today: string): { text: string; tone: string } {
+function whenLabel(
+  item: BillItem,
+  today: string,
+): { text: string; tone: string } {
   if (item.paid) return { text: "Fatto", tone: "text-ok" };
   const n = daysUntil(item.due, today);
-  if (n < 0) return { text: n === -1 ? "Era ieri" : `In ritardo di ${-n} giorni`, tone: "text-bad" };
+  if (n < 0)
+    return {
+      text: n === -1 ? "Era ieri" : `In ritardo di ${-n} giorni`,
+      tone: "text-bad",
+    };
   if (n === 0) return { text: "Oggi", tone: "text-bad" };
   if (n === 1) return { text: "Domani", tone: "text-warn" };
   if (n <= 7) return { text: `Tra ${n} giorni`, tone: "text-warn" };
   return { text: `Il ${formatDate(item.due)}`, tone: "text-muted" };
 }
 
-export function RemindersView({ hs }: { hs: Household }) {
+export function RemindersView({
+  hs,
+  me,
+}: {
+  hs: Household;
+  me: PersonId | null;
+}) {
   const today = toIsoDate(new Date());
-  const items = useMemo(() => listReminderItems(hs.entries, today), [hs.entries, today]);
+  const items = useMemo(
+    () => listReminderItems(hs.entries, today),
+    [hs.entries, today],
+  );
 
   const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; due: string; origDate: string } | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string;
+    due: string;
+    origDate: string;
+  } | null>(null);
   const [name, setName] = useState("");
   const [date, setDate] = useState(today);
   const [repeat, setRepeat] = useState<Repeat>("yearly");
 
-  const todo = items.filter((i) => !i.paid).sort((a, b) => a.due.localeCompare(b.due));
-  const done = items.filter((i) => i.paid).sort((a, b) => a.due.localeCompare(b.due));
+  const todo = items
+    .filter((i) => !i.paid)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const done = items
+    .filter((i) => i.paid)
+    .sort((a, b) => a.due.localeCompare(b.due));
 
   function closeForm() {
     setShowForm(false);
@@ -46,9 +84,15 @@ export function RemindersView({ hs }: { hs: Household }) {
   function save() {
     const trimmed = name.trim();
     if (!trimmed || !date) return;
-    const id = editing?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const id =
+      editing?.id ??
+      `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const finalDate = editing && date === editing.due ? editing.origDate : date;
-    hs.setEntry(keys.reminder(id), serializeBill({ name: trimmed, date: finalDate, repeat }));
+    hs.setEntry(
+      keys.reminder(id),
+      serializeBill({ name: trimmed, date: finalDate, repeat }),
+    );
+    if (!editing) notifyEvent(me, "reminder_added", trimmed);
     closeForm();
   }
 
@@ -63,14 +107,17 @@ export function RemindersView({ hs }: { hs: Household }) {
 
   function removeEditing() {
     if (!editing) return;
-    if (!window.confirm(`Eliminare "${name.trim() || "questo promemoria"}"?`)) return;
+    if (!window.confirm(`Eliminare "${name.trim() || "questo promemoria"}"?`))
+      return;
     hs.setEntry(keys.reminder(editing.id), null);
     closeForm();
   }
 
   const renderRow = (item: BillItem, idx: number) => {
     const when = whenLabel(item, today);
-    const repeatLabel = REPEATS.find((r) => r.id === item.bill.repeat)!.label.toLowerCase();
+    const repeatLabel = REPEATS.find(
+      (r) => r.id === item.bill.repeat,
+    )!.label.toLowerCase();
     return (
       <li key={item.bill.id} className={idx > 0 ? "border-t border-line" : ""}>
         <div className="flex min-h-16 items-center gap-2 pr-2 pl-3.5">
@@ -79,7 +126,10 @@ export function RemindersView({ hs }: { hs: Household }) {
             role="checkbox"
             aria-checked={item.paid}
             aria-label={`Segna "${item.bill.name}" come ${item.paid ? "da fare" : "fatto"}`}
-            onClick={() => hs.setEntry(keys.paid(item.bill.id, item.due), !item.paid)}
+            onClick={() => {
+              hs.setEntry(keys.paid(item.bill.id, item.due), !item.paid);
+              if (!item.paid) notifyEvent(me, "reminder_done", item.bill.name);
+            }}
             className="flex min-h-16 flex-1 items-center gap-3 text-left"
           >
             <span
@@ -87,13 +137,21 @@ export function RemindersView({ hs }: { hs: Household }) {
                 item.paid ? "border-ok bg-ok text-white" : "border-line"
               }`}
             >
-              {item.paid ? <Check size={14} strokeWidth={3} aria-hidden /> : null}
+              {item.paid ? (
+                <Check size={14} strokeWidth={3} aria-hidden />
+              ) : null}
             </span>
             <span className="min-w-0 flex-1">
-              <span className={`block truncate font-semibold ${item.paid ? "text-muted line-through" : ""}`}>{item.bill.name}</span>
+              <span
+                className={`block truncate font-semibold ${item.paid ? "text-muted line-through" : ""}`}
+              >
+                {item.bill.name}
+              </span>
               <span className={`block text-xs font-medium ${when.tone}`}>
                 {when.text}
-                {item.bill.repeat !== "once" ? <span className="text-muted"> · {repeatLabel}</span> : null}
+                {item.bill.repeat !== "once" ? (
+                  <span className="text-muted"> · {repeatLabel}</span>
+                ) : null}
               </span>
             </span>
           </button>
@@ -158,10 +216,18 @@ export function RemindersView({ hs }: { hs: Household }) {
             </button>
           ) : null}
           <div className="flex gap-2">
-            <button type="button" onClick={closeForm} className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold">
+            <button
+              type="button"
+              onClick={closeForm}
+              className="min-h-11 flex-1 rounded-full border border-line text-sm font-semibold"
+            >
               Annulla
             </button>
-            <button type="submit" disabled={!name.trim() || !date} className="min-h-11 flex-1 rounded-full bg-ink text-sm font-semibold text-white disabled:opacity-40">
+            <button
+              type="submit"
+              disabled={!name.trim() || !date}
+              className="min-h-11 flex-1 rounded-full bg-ink text-sm font-semibold text-white disabled:opacity-40"
+            >
               {editing ? "Salva modifiche" : "Salva"}
             </button>
           </div>
@@ -178,20 +244,27 @@ export function RemindersView({ hs }: { hs: Household }) {
       )}
 
       {items.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">Nessun promemoria. Aggiungi la revisione della caldaia o la scadenza di un&apos;assicurazione.</p>
+        <p className="py-8 text-center text-sm text-muted">
+          Nessun promemoria. Aggiungi la revisione della caldaia o la scadenza
+          di un&apos;assicurazione.
+        </p>
       ) : null}
 
       {todo.length > 0 ? (
         <>
           <h2 className="mb-1.5 px-1 text-sm font-bold">Da fare</h2>
-          <ul className="mb-4 overflow-hidden rounded-[22px] border border-line bg-surface">{todo.map(renderRow)}</ul>
+          <ul className="mb-4 overflow-hidden rounded-[22px] border border-line bg-surface">
+            {todo.map(renderRow)}
+          </ul>
         </>
       ) : null}
 
       {done.length > 0 ? (
         <>
           <h2 className="mb-1.5 px-1 text-sm font-bold">Fatti</h2>
-          <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">{done.map(renderRow)}</ul>
+          <ul className="overflow-hidden rounded-[22px] border border-line bg-surface">
+            {done.map(renderRow)}
+          </ul>
         </>
       ) : null}
 

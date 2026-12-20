@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyEvent } from "@/lib/push";
 import { useMemo, useState } from "react";
 import { Check, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { keys } from "@/lib/entries";
@@ -53,6 +54,7 @@ export function FurnitureView({ hs, me }: { hs: Household; me: PersonId | null }
     if (!t) return;
     const id = editing?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     hs.setEntry(keys.furn(id), serializeFurn({ title: t, room: room.trim(), price: parsePrice(price), link: link.trim() }));
+    if (!editing) notifyEvent(me, "furn_added", t);
     closeForm();
   }
 
@@ -88,7 +90,10 @@ export function FurnitureView({ hs, me }: { hs: Household; me: PersonId | null }
             role="checkbox"
             aria-checked={isDone}
             aria-label={`Segna "${f.title}" come ${isDone ? "da comprare" : "comprato"}`}
-            onClick={() => hs.setEntry(keys.furnBought(f.id), isDone ? false : (me ?? true))}
+            onClick={() => {
+              hs.setEntry(keys.furnBought(f.id), isDone ? false : (me ?? true));
+              if (!isDone) notifyEvent(me, "furn_bought", f.title);
+            }}
             className="flex min-h-16 flex-1 items-center gap-3 text-left"
           >
             <span

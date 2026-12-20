@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyEvent } from "@/lib/push";
 import { useMemo, useState } from "react";
 import { Check, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { keys } from "@/lib/entries";
@@ -36,6 +37,7 @@ export function WishesView({ hs, me }: { hs: Household; me: PersonId | null }) {
     if (!t) return;
     const id = editing?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     hs.setEntry(keys.wish(id), serializeWish({ title: t, forWhom: forWhom.trim(), link: link.trim() }));
+    if (!editing) notifyEvent(me, "wish_added", t);
     closeForm();
   }
 
@@ -70,7 +72,10 @@ export function WishesView({ hs, me }: { hs: Household; me: PersonId | null }) {
             role="checkbox"
             aria-checked={done}
             aria-label={`Segna "${w.title}" come ${done ? "da prendere" : "preso"}`}
-            onClick={() => hs.setEntry(keys.bought(w.id), done ? false : (me ?? true))}
+            onClick={() => {
+              hs.setEntry(keys.bought(w.id), done ? false : (me ?? true));
+              if (!done) notifyEvent(me, "wish_bought", w.title);
+            }}
             className="flex min-h-16 flex-1 items-center gap-3 text-left"
           >
             <span

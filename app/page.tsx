@@ -44,11 +44,11 @@ export default function Home() {
       ) : view === "desideri" ? (
         <DesideriModule hs={hs} me={me} onBack={() => setView("casa")} />
       ) : view === "promemoria" ? (
-        <PromemoriaModule hs={hs} onBack={() => setView("casa")} />
+        <PromemoriaModule hs={hs} me={me} onBack={() => setView("casa")} />
       ) : view === "calendario" ? (
-        <CalendarioModule hs={hs} onBack={() => setView("casa")} />
+        <CalendarioModule hs={hs} me={me} onBack={() => setView("casa")} />
       ) : view === "bollette" ? (
-        <BolletteModule hs={hs} onBack={() => setView("casa")} />
+        <BolletteModule hs={hs} me={me} onBack={() => setView("casa")} />
       ) : null}
     </div>
   );

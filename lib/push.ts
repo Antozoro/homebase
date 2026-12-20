@@ -97,3 +97,24 @@ export function notifyRoomDone(from: PersonId, room: string, counts: { antonio: 
     body: JSON.stringify({ from, room, counts }),
   }).catch(() => {});
 }
+
+export type EventKind =
+  | "bill_added"
+  | "bill_paid"
+  | "reminder_added"
+  | "reminder_done"
+  | "event_added"
+  | "wish_added"
+  | "wish_bought"
+  | "furn_added"
+  | "furn_bought";
+
+/** Avvisa l'altro di una novità (voce aggiunta, bolletta pagata…). Non blocca nulla se fallisce. */
+export function notifyEvent(from: PersonId | null, kind: EventKind, title: string): void {
+  if (!from) return;
+  void fetch("/api/push/notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, kind, task: title }),
+  }).catch(() => {});
+}

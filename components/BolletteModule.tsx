@@ -1,11 +1,12 @@
 "use client";
 
+import type { PersonId } from "@/lib/types";
 import { ChevronLeft } from "lucide-react";
 import { BillsView } from "@/components/BillsView";
 import { SyncBadge } from "@/components/ui";
 import type { Household } from "@/lib/useHousehold";
 
-export function BolletteModule({ hs, onBack }: { hs: Household; onBack: () => void }) {
+export function BolletteModule({ hs, me, onBack }: { hs: Household; me: PersonId | null; onBack: () => void }) {
   return (
     <div className="flex min-h-dvh flex-1 flex-col">
       <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-[#cfe4ec] px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3">
@@ -29,7 +30,7 @@ export function BolletteModule({ hs, onBack }: { hs: Household; onBack: () => vo
             Carico le scadenze
           </p>
         ) : (
-          <BillsView hs={hs} />
+          <BillsView hs={hs} me={me} />
         )}
       </main>
     </div>
