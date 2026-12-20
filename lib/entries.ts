@@ -20,6 +20,8 @@ export const keys = {
   check: (itemKey: string) => `check:${itemKey}`,
   /** Cosa cucinano a pranzo o a cena (testo libero). */
   note: (person: PersonId, day: number, meal: "pranzo" | "cena") => `note:${person}:${day}:${meal}`,
+  /** Pasto libero (festa, cena fuori…): non conta nella spesa. */
+  free: (person: PersonId, day: number, meal: MealId) => `free:${person}:${day}:${meal}`,
   /** Verdura scelta per un pasto. */
   veg: (person: PersonId, day: number, meal: "pranzo" | "cena") => `veg:${person}:${day}:${meal}`,
   /** Articolo aggiunto a mano alla lista della spesa (non legato al piano). */

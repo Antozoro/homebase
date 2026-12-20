@@ -31,6 +31,8 @@ export interface MealView {
   /** Menù del PDF da cui arriva questo pasto. */
   menuIdx: number;
   items: ChosenItem[];
+  /** Pasto libero: nessun alimento previsto e niente nella spesa. */
+  free?: boolean;
   /** Solo pranzo e cena: i pasti tra cui si può scegliere (stesso tipo, per Antonio ON o OFF). */
   sourceChoices?: Choice[];
   forcedSource?: boolean;
@@ -240,7 +242,28 @@ export function buildWeek(plans: Plans, entries: Entries, placement?: Placement)
     return { day, antonio, gilda, notes: buildNotes(plans, antonio, gilda, repeats), locked: false };
   });
 
-  return { days };
+  return { days: days.map((pair) => applyFree(pair, entries)) };
+}
+
+/** Segna i pasti liberi: niente alimenti (quindi niente spesa) e niente avvisi su quel pasto. */
+function applyFree(pair: DayPair, entries: Entries): DayPair {
+  const freeOf = (view: DayView) =>
+    view.meals.map((m) => getValue(entries, keys.free(view.person, view.day, m.meal)) === true);
+  const fa = freeOf(pair.antonio);
+  const fg = freeOf(pair.gilda);
+  if (!fa.some(Boolean) && !fg.some(Boolean)) return pair;
+  const mark = (view: DayView, flags: boolean[]): DayView => ({
+    ...view,
+    meals: view.meals.map((m, i) => (flags[i] ? { ...m, free: true, items: [] } : m)),
+  });
+  const freeMeals = new Set<MealId>();
+  pair.antonio.meals.forEach((m, i) => (fa[i] || fg[i]) && freeMeals.add(m.meal));
+  return {
+    ...pair,
+    antonio: mark(pair.antonio, fa),
+    gilda: mark(pair.gilda, fg),
+    notes: pair.notes.filter((n) => !freeMeals.has(n.meal)),
+  };
 }
 
 /** Cose da controllare: ingredienti di Gilda che Antonio non ha, e ingredienti ripetuti a pranzo e a cena. */

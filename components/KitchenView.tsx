@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ChevronDown, Coffee, Dumbbell, Lock, Moon, Pencil, Shuffle, Sun, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Coffee, Dumbbell, Lock, Moon, PartyPopper, Pencil, Shuffle, Sun, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DAY_LABELS, DAY_SHORT, MEALS, PEOPLE } from "@/lib/config";
 import { lockUpdates, type ChosenItem, type Choice, type DayView, type MealView } from "@/lib/dayView";
@@ -94,11 +94,13 @@ function PersonCard({
   meal,
   onPick,
   onSource,
+  onFree,
   vegetable,
   onVegetable,
   locked,
 }: {
   locked: boolean;
+  onFree: (view: DayView, meal: MealId, free: boolean) => void;
   view: DayView;
   meal: MealId;
   vegetable: string;
@@ -130,7 +132,7 @@ function PersonCard({
             </span>
           )}
         </div>
-        {!locked && mealView.sourceChoices && (
+        {!locked && !mealView.free && mealView.sourceChoices && (
           <ChangeChip
             label="Cambia pasto"
             forced={mealView.forcedSource === true}
@@ -141,7 +143,15 @@ function PersonCard({
         )}
       </header>
 
-      {mealView.items.length === 0 && <p className="border-t border-line py-4 text-sm text-muted">Nessun alimento in questo pasto.</p>}
+      {mealView.free ? (
+        <div className="border-t border-line py-5 text-center">
+          <PartyPopper size={28} className={`mx-auto ${tone.text}`} aria-hidden />
+          <p className="mt-1.5 font-bold">Pasto libero</p>
+          <p className="mt-0.5 text-xs text-muted">Non finisce nella spesa.</p>
+        </div>
+      ) : mealView.items.length === 0 ? (
+        <p className="border-t border-line py-4 text-sm text-muted">Nessun alimento in questo pasto.</p>
+      ) : null}
 
       <ul>
         {mealView.items.map((item) => {
@@ -183,7 +193,7 @@ function PersonCard({
         })}
       </ul>
 
-      {(meal === "pranzo" || meal === "cena") && (
+      {(meal === "pranzo" || meal === "cena") && !mealView.free && (
         <div className="border-t border-line py-3">
           <label className="block">
             <span className="text-xs font-medium text-muted">Verdura</span>
@@ -208,6 +218,22 @@ function PersonCard({
               </select>
             </span>
           </label>
+        </div>
+      )}
+
+      {!locked && (
+        <div className="border-t border-line py-2.5">
+          <button
+            type="button"
+            aria-pressed={mealView.free === true}
+            onClick={() => onFree(view, meal, !mealView.free)}
+            className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full text-sm font-semibold ${
+              mealView.free ? `${tone.soft} ${tone.text}` : "bg-canvas text-ink"
+            }`}
+          >
+            <PartyPopper size={16} aria-hidden />
+            {mealView.free ? "Rimetti il pasto del piano" : "Pasto libero"}
+          </button>
         </div>
       )}
     </section>
@@ -281,6 +307,7 @@ export function KitchenView({
       hs.setEntry(keys.src(view.person, view.day, mealView.meal), value);
     }
   };
+  const onFree = (view: DayView, m: MealId, free: boolean) => hs.setEntry(keys.free(view.person, view.day, m), free ? true : null);
   const onVegetable = (view: DayView, m: "pranzo" | "cena", value: string) =>
     hs.setEntry(keys.veg(view.person, view.day, m), value || null);
   const vegOf = (person: "antonio" | "gilda") =>
@@ -456,8 +483,8 @@ export function KitchenView({
       )}
 
       <div className="grid grid-cols-2 items-start gap-2">
-        <PersonCard locked={locked} view={antonio} meal={meal} onPick={onPick} onSource={onSource} vegetable={vegOf("antonio")} onVegetable={onVegetable} />
-        <PersonCard locked={locked} view={gilda} meal={meal} onPick={onPick} onSource={onSource} vegetable={vegOf("gilda")} onVegetable={onVegetable} />
+        <PersonCard locked={locked} view={antonio} meal={meal} onPick={onPick} onSource={onSource} onFree={onFree} vegetable={vegOf("antonio")} onVegetable={onVegetable} />
+        <PersonCard locked={locked} view={gilda} meal={meal} onPick={onPick} onSource={onSource} onFree={onFree} vegetable={vegOf("gilda")} onVegetable={onVegetable} />
       </div>
 
       {(meal === "pranzo" || meal === "cena") && (

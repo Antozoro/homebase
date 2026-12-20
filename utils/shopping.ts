@@ -34,6 +34,7 @@ export function buildVegetables(entries: Entries): string[] {
   for (let day = 0; day < 7; day++) {
     for (const person of ["antonio", "gilda"] as const) {
       for (const meal of ["pranzo", "cena"] as const) {
+        if (entries[keys.free(person, day, meal)]?.v === true) continue;
         const v = entries[keys.veg(person, day, meal)]?.v;
         if (typeof v === "string" && v) out.add(v);
       }
