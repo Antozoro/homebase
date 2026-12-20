@@ -5,10 +5,15 @@ export type Who = "antonio" | "gilda" | "both";
 
 export const WHO_LABEL: Record<Who, string> = { antonio: "Antonio", gilda: "Gilda", both: "Insieme" };
 
+export const ROOMS = ["Cucina", "Studio", "Camera da letto", "Salone", "Ingresso/corridoio", "Bagno"] as const;
+export const NO_ROOM = "Altro";
+
 export interface Task {
   id: string;
   name: string;
   who: Who;
+  /** Stanza (una di ROOMS); vuoto = senza stanza. */
+  room: string;
   /** Settimana (ISO) in cui è stato aggiunto: prima di allora non conta come "non fatto". */
   since: string;
   /** Ogni quante settimane torna: 1 = settimanale, 2 = quindicinale. */
@@ -59,6 +64,7 @@ export function listTasks(entries: Entries): Task[] {
         id: key.slice("task:".length),
         name: t.name,
         who,
+        room: typeof t.room === "string" && (ROOMS as readonly string[]).includes(t.room) ? t.room : "",
         since: typeof t.since === "string" ? t.since : "0000-W00",
         every: t.every === 2 ? 2 : 1,
         anchor: typeof t.anchor === "number" ? t.anchor : 0,
@@ -71,7 +77,7 @@ export function listTasks(entries: Entries): Task[] {
 }
 
 export function serializeTask(t: Omit<Task, "id">): string {
-  return JSON.stringify({ name: t.name, who: t.who, since: t.since, every: t.every, anchor: t.anchor });
+  return JSON.stringify({ name: t.name, who: t.who, room: t.room, since: t.since, every: t.every, anchor: t.anchor });
 }
 
 /** Fatto: true (senza nome, dati vecchi) oppure il nome di chi l'ha fatto. */
@@ -109,4 +115,10 @@ export function doneCounts(entries: Entries, tasks: Task[], week: string): { ant
     if (who) out[who]++;
   }
   return out;
+}
+
+/** Stanze presenti nei compiti, nell'ordine di ROOMS, con "Altro" (compiti senza stanza) in fondo. */
+export function roomsOf(tasks: Task[]): string[] {
+  const present = new Set(tasks.map((t) => t.room || NO_ROOM));
+  return [...ROOMS, NO_ROOM].filter((r) => present.has(r));
 }
