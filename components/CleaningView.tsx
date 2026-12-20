@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
-import { keys } from "@/lib/entries";
+import { getValue, keys } from "@/lib/entries";
 import { notifyCleaningDone } from "@/lib/push";
 import {
   NO_ROOM,
@@ -17,6 +17,7 @@ import {
   missedLastWeek,
   prevWeekId,
   roomsOf,
+  seedTaskEntries,
   serializeTask,
   type Task,
   type Who,
@@ -65,6 +66,16 @@ export function CleaningView({
     () => missedLastWeek(hs.entries, allTasks, new Date()),
     [hs.entries, allTasks],
   );
+
+  // Prima volta: carico i compiti consigliati (una sola volta, dopo la prima sincronizzazione)
+  const seeded = getValue(hs.entries, keys.seedCleaning) === true;
+  const canSeed = hs.ready && (hs.status === "synced" || !hs.hasCloud);
+  useEffect(() => {
+    if (seeded || !canSeed) return;
+    const t = new Date();
+    hs.setEntries([...seedTaskEntries(isoWeekId(t), weekIndex(t)), [keys.seedCleaning, true]]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seeded, canSeed]);
 
   const [name, setName] = useState("");
   const [who, setWho] = useState<Who>("both");

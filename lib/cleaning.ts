@@ -122,3 +122,48 @@ export function roomsOf(tasks: Task[]): string[] {
   const present = new Set(tasks.map((t) => t.room || NO_ROOM));
   return [...ROOMS, NO_ROOM].filter((r) => present.has(r));
 }
+
+/** Compiti consigliati: [stanza, nome, ogni quante settimane]. */
+const SEED: [string, string, 1 | 2][] = [
+  ["Cucina", "Piano cottura", 1],
+  ["Cucina", "Lavello e rubinetto", 1],
+  ["Cucina", "Pavimento", 1],
+  ["Cucina", "Buttare la spazzatura", 1],
+  ["Cucina", "Frontali e ante", 2],
+  ["Cucina", "Frigorifero (dentro)", 2],
+  ["Cucina", "Forno", 2],
+  ["Studio", "Polvere su scrivania e mensole", 1],
+  ["Studio", "Pavimento", 1],
+  ["Studio", "Pulire schermi e tastiera", 2],
+  ["Camera da letto", "Cambiare le lenzuola", 1],
+  ["Camera da letto", "Polvere", 1],
+  ["Camera da letto", "Pavimento", 1],
+  ["Camera da letto", "Porta interna", 2],
+  ["Salone", "Polvere", 1],
+  ["Salone", "Pavimento", 1],
+  ["Salone", "Aspirare il divano", 2],
+  ["Salone", "Specchi e vetri", 2],
+  ["Ingresso/corridoio", "Pavimento", 1],
+  ["Ingresso/corridoio", "Polvere", 1],
+  ["Ingresso/corridoio", "Porta interna", 2],
+  ["Ingresso/corridoio", "Porta d'ingresso e maniglie", 2],
+  ["Bagno", "Sanitari", 1],
+  ["Bagno", "Lavandino e rubinetti", 1],
+  ["Bagno", "Doccia", 1],
+  ["Bagno", "Specchio", 1],
+  ["Bagno", "Pavimento", 1],
+  ["Bagno", "Buttare la spazzatura", 1],
+];
+
+/**
+ * Voci da scrivere per caricare i compiti consigliati. Gli id sono fissi, così se due telefoni
+ * li caricano insieme non nascono doppioni. I quindicinali si alternano per non cadere tutti nella stessa settimana.
+ */
+export function seedTaskEntries(week: string, thisWeekIndex: number): [string, string][] {
+  let biweekly = 0;
+  return SEED.map(([room, name, every], i) => {
+    const anchor = thisWeekIndex + (every === 2 ? biweekly++ % 2 : 0);
+    const id = `seed${String(i + 1).padStart(2, "0")}`;
+    return [keys.task(id), serializeTask({ name, who: "both", room, since: week, every, anchor })];
+  });
+}
