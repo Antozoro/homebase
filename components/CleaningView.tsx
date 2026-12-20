@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { getValue, keys } from "@/lib/entries";
-import { notifyCleaningDone } from "@/lib/push";
+import { notifyCleaningDone, notifyRoomDone } from "@/lib/push";
 import {
   NO_ROOM,
   ROOMS,
@@ -16,6 +16,7 @@ import {
   listTasks,
   missedLastWeek,
   prevWeekId,
+  roomCompletedBy,
   roomsOf,
   seedTaskEntries,
   serializeTask,
@@ -73,7 +74,10 @@ export function CleaningView({
   useEffect(() => {
     if (seeded || !canSeed) return;
     const t = new Date();
-    hs.setEntries([...seedTaskEntries(isoWeekId(t), weekIndex(t)), [keys.seedCleaning, true]]);
+    hs.setEntries([
+      ...seedTaskEntries(isoWeekId(t), weekIndex(t)),
+      [keys.seedCleaning, true],
+    ]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seeded, canSeed]);
 
@@ -185,7 +189,7 @@ export function CleaningView({
                   type="button"
                   onClick={() => {
                     hs.setEntry(keys.done(t.id, prev), me ?? true);
-                    if (me) notifyCleaningDone(me, t.name, true);
+                    if (me && !t.room) notifyCleaningDone(me, t.name, true);
                   }}
                   className="flex min-h-12 flex-1 items-center gap-2.5 text-left"
                 >
@@ -418,7 +422,21 @@ export function CleaningView({
                                   keys.done(t.id, week),
                                   done ? false : (me ?? true),
                                 );
-                                if (!done && me) notifyCleaningDone(me, t.name);
+                                if (!done && me) {
+                                  if (!t.room) notifyCleaningDone(me, t.name);
+                                  else {
+                                    const counts = roomCompletedBy(
+                                      hs.entries,
+                                      tasks,
+                                      t.room,
+                                      week,
+                                      t.id,
+                                      me,
+                                    );
+                                    if (counts)
+                                      notifyRoomDone(me, t.room, counts);
+                                  }
+                                }
                               }}
                               className="flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
                             >

@@ -167,3 +167,27 @@ export function seedTaskEntries(week: string, thisWeekIndex: number): [string, s
     return [keys.task(id), serializeTask({ name, who: "both", room, since: week, every, anchor })];
   });
 }
+
+/**
+ * Se spuntando `justId` (fatto da `by`) la stanza risulta completa questa settimana,
+ * restituisce quanti compiti hanno chiuso Antonio e Gilda; altrimenti null.
+ * `dueTasks` sono i compiti in programma questa settimana.
+ */
+export function roomCompletedBy(
+  entries: Entries,
+  dueTasks: Task[],
+  room: string,
+  week: string,
+  justId: string,
+  by: "antonio" | "gilda",
+): { antonio: number; gilda: number } | null {
+  const inRoom = dueTasks.filter((t) => t.room === room);
+  if (inRoom.length === 0) return null;
+  const counts = { antonio: 0, gilda: 0 };
+  for (const t of inRoom) {
+    const who = t.id === justId ? by : doneBy(entries, t.id, week);
+    if (t.id !== justId && !isDone(entries, t.id, week)) return null;
+    if (who === "antonio" || who === "gilda") counts[who]++;
+  }
+  return counts;
+}

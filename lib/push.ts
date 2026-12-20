@@ -88,3 +88,12 @@ export function notifyCleaningDone(from: PersonId, task: string, caughtUp = fals
     body: JSON.stringify({ from, task, caughtUp }),
   }).catch(() => {});
 }
+
+/** Avvisa l'altro che hai completato una stanza, con il riepilogo di chi ha fatto cosa. */
+export function notifyRoomDone(from: PersonId, room: string, counts: { antonio: number; gilda: number }): void {
+  void fetch("/api/push/notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, room, counts }),
+  }).catch(() => {});
+}

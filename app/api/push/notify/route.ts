@@ -5,12 +5,20 @@ export const dynamic = "force-dynamic";
 
 const NAME = { antonio: "Antonio", gilda: "Gilda" } as const;
 
-/** Quando uno chiude una pulizia, avvisa i telefoni dell'altro. */
+/** Quando uno chiude un compito senza stanza, o completa una stanza, avvisa i telefoni dell'altro. */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { from?: string; task?: string; caughtUp?: boolean };
+  const body = (await request.json().catch(() => ({}))) as {
+    from?: string;
+    task?: string;
+    caughtUp?: boolean;
+    room?: string;
+    counts?: { antonio?: number; gilda?: number };
+  };
   const from = body.from === "antonio" || body.from === "gilda" ? body.from : null;
   const task = typeof body.task === "string" ? body.task.trim().slice(0, 80) : "";
-  if (!from || !task) return Response.json({ ok: false, error: "Richiesta non valida" }, { status: 400 });
+  const room = typeof body.room === "string" ? body.room.trim().slice(0, 40) : "";
+  const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.min(99, Math.floor(n))) : 0);
+  if (!from || (!task && !room)) return Response.json({ ok: false, error: "Richiesta non valida" }, { status: 400 });
   if (!configureWebPush()) return Response.json({ ok: false, error: "Chiavi VAPID mancanti" }, { status: 500 });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -24,7 +32,11 @@ export async function POST(request: Request) {
 
   const payload = JSON.stringify({
     title: "Homebase",
-    body: body.caughtUp ? `🧽 ${NAME[from]} ha recuperato: ${task}` : `🧽 ${NAME[from]} ha fatto: ${task}`,
+    body: room
+      ? `🧽 Stanza completata: ${room} · ${NAME[from]} ${num(body.counts?.[from])} vs ${NAME[other]} ${num(body.counts?.[other])}`
+      : body.caughtUp
+        ? `🧽 ${NAME[from]} ha recuperato: ${task}`
+        : `🧽 ${NAME[from]} ha fatto: ${task}`,
     url: "/",
   });
 
