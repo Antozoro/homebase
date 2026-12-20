@@ -43,6 +43,8 @@ export const keys = {
   /** Desiderio o idea regalo (JSON: nome, per chi, link). */
   wish: (id: string) => `wish:${id}`,
   /** Desiderio preso: true oppure il nome di chi l'ha preso. */
+  /** Stanza aggiunta da noi (valore: il nome). */
+  room: (slug: string) => `room:${slug}`,
   /** Compiti di pulizia preimpostati già caricati (una volta sola). */
   seedCleaning: "seed:cleaning:v1",
   /** Cosa da comprare per la casa (JSON: nome, stanza, prezzo, link). */

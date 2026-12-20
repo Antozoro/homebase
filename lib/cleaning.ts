@@ -64,7 +64,7 @@ export function listTasks(entries: Entries): Task[] {
         id: key.slice("task:".length),
         name: t.name,
         who,
-        room: typeof t.room === "string" && (ROOMS as readonly string[]).includes(t.room) ? t.room : "",
+        room: typeof t.room === "string" ? t.room.trim() : "",
         since: typeof t.since === "string" ? t.since : "0000-W00",
         every: t.every === 2 ? 2 : 1,
         anchor: typeof t.anchor === "number" ? t.anchor : 0,
@@ -117,10 +117,34 @@ export function doneCounts(entries: Entries, tasks: Task[], week: string): { ant
   return out;
 }
 
-/** Stanze presenti nei compiti, nell'ordine di ROOMS, con "Altro" (compiti senza stanza) in fondo. */
-export function roomsOf(tasks: Task[]): string[] {
+/** Stanze aggiunte da noi (nome), in ordine alfabetico. */
+export function listCustomRooms(entries: Entries): { slug: string; name: string }[] {
+  const out: { slug: string; name: string }[] = [];
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!key.startsWith("room:") || typeof entry.v !== "string" || !entry.v.trim()) continue;
+    const name = entry.v.trim();
+    if ((ROOMS as readonly string[]).some((r) => r.toLowerCase() === name.toLowerCase())) continue;
+    out.push({ slug: key.slice("room:".length), name });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, "it"));
+}
+
+/** Tutte le stanze scegliibili: quelle di base e poi le nostre. */
+export function allRooms(entries: Entries): string[] {
+  return [...ROOMS, ...listCustomRooms(entries).map((r) => r.name)];
+}
+
+/** Identificatore stabile per una stanza nuova (così due telefoni non creano doppioni). */
+export function roomSlug(name: string): string {
+  return name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "stanza";
+}
+
+/** Stanze presenti nei compiti: prima quelle di base, poi le nostre, "Altro" (senza stanza) in fondo. */
+export function roomsOf(tasks: Task[], rooms: string[] = [...ROOMS]): string[] {
   const present = new Set(tasks.map((t) => t.room || NO_ROOM));
-  return [...ROOMS, NO_ROOM].filter((r) => present.has(r));
+  const known = [...rooms, NO_ROOM];
+  const extra = [...present].filter((r) => !known.includes(r)).sort((a, b) => a.localeCompare(b, "it"));
+  return [...rooms, ...extra, NO_ROOM].filter((r) => present.has(r));
 }
 
 /** Compiti consigliati: [stanza, nome, ogni quante settimane]. */

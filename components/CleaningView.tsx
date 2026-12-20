@@ -6,7 +6,6 @@ import { getValue, keys } from "@/lib/entries";
 import { notifyCleaningDone, notifyRoomDone } from "@/lib/push";
 import {
   NO_ROOM,
-  ROOMS,
   WHO_LABEL,
   doneBy,
   doneCounts,
@@ -17,6 +16,9 @@ import {
   missedLastWeek,
   prevWeekId,
   roomCompletedBy,
+  allRooms,
+  listCustomRooms,
+  roomSlug,
   roomsOf,
   seedTaskEntries,
   serializeTask,
@@ -26,6 +28,8 @@ import {
 } from "@/lib/cleaning";
 import type { PersonId } from "@/lib/types";
 import type { Household } from "@/lib/useHousehold";
+
+const NEW_ROOM = "__new__";
 
 const WHO_STYLE: Record<Who, string> = {
   antonio: "bg-antonio-soft text-antonio",
@@ -81,9 +85,17 @@ export function CleaningView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seeded, canSeed]);
 
+  const customRoomNames = useMemo(
+    () => listCustomRooms(hs.entries).map((r) => r.name),
+    [hs.entries],
+  );
+  const rooms = useMemo(() => allRooms(hs.entries), [hs.entries]);
+
   const [name, setName] = useState("");
   const [who, setWho] = useState<Who>("both");
   const [room, setRoom] = useState("");
+  const [newRoom, setNewRoom] = useState("");
+  const [allRoomsToo, setAllRoomsToo] = useState(false);
   const [closedRooms, setClosedRooms] = useState<Record<string, boolean>>({});
   const [every, setEvery] = useState<1 | 2>(1);
   const [startNext, setStartNext] = useState(false);
@@ -108,6 +120,8 @@ export function CleaningView({
     setName("");
     setWho("both");
     setRoom("");
+    setNewRoom("");
+    setAllRoomsToo(false);
     setEvery(1);
     setStartNext(false);
   }
@@ -115,27 +129,58 @@ export function CleaningView({
   function addTask() {
     const trimmed = name.trim();
     if (!trimmed) return;
-    if (editing) {
-      hs.setEntry(
-        keys.task(editing.id),
-        serializeTask({ ...editing, name: trimmed, who, room }),
+
+    // Stanza scelta (o nuova): se nuova la salvo tra le stanze, riusando una con lo stesso nome se c'è già
+    const updates: [string, string][] = [];
+    let chosen = room;
+    if (room === NEW_ROOM) {
+      const typed = newRoom.trim();
+      const existing = rooms.find(
+        (r) => r.toLowerCase() === typed.toLowerCase(),
       );
+      chosen = existing ?? typed;
+      if (chosen && !existing)
+        updates.push([keys.room(roomSlug(chosen)), chosen]);
+    }
+
+    if (editing) {
+      hs.setEntries([
+        ...updates,
+        [
+          keys.task(editing.id),
+          serializeTask({ ...editing, name: trimmed, who, room: chosen }),
+        ],
+      ]);
       closeForm();
       return;
     }
-    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    hs.setEntry(
-      keys.task(id),
-      serializeTask({
-        name: trimmed,
-        who,
-        room,
-        since: week,
-        every,
-        anchor: weekIndex(new Date()) + (every === 2 && startNext ? 1 : 0),
-      }),
-    );
+
+    const stamp = Date.now().toString(36);
+    const targets = allRoomsToo ? rooms : [chosen];
+    targets.forEach((r, i) => {
+      updates.push([
+        keys.task(`${stamp}${i}${Math.random().toString(36).slice(2, 5)}`),
+        serializeTask({
+          name: trimmed,
+          who,
+          room: r,
+          since: week,
+          every,
+          anchor: weekIndex(new Date()) + (every === 2 && startNext ? 1 : 0),
+        }),
+      ]);
+    });
+    hs.setEntries(updates);
     closeForm();
+  }
+
+  /** Toglie una stanza nostra (solo se non ha compiti). */
+  function removeRoom(name: string) {
+    const slug = listCustomRooms(hs.entries).find((r) => r.name === name)?.slug;
+    if (!slug) return;
+    if (!window.confirm(`Rimuovere la stanza "${name}"?`)) return;
+    hs.setEntry(keys.room(slug), null);
+    setRoom("");
   }
 
   function startEdit(t: Task) {
@@ -286,17 +331,50 @@ export function CleaningView({
           />
           <select
             value={room}
+            disabled={allRoomsToo}
             onChange={(e) => setRoom(e.target.value)}
             aria-label="Stanza"
             className="min-h-11 rounded-full border border-line bg-white px-4 text-[0.95rem]"
           >
             <option value="">Stanza: nessuna</option>
-            {ROOMS.map((r) => (
+            {rooms.map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
             ))}
+            <option value={NEW_ROOM}>＋ Nuova stanza…</option>
           </select>
+          {room === NEW_ROOM ? (
+            <input
+              type="text"
+              value={newRoom}
+              onChange={(e) => setNewRoom(e.target.value)}
+              placeholder="Nome della nuova stanza"
+              aria-label="Nome della nuova stanza"
+              className="min-h-11 rounded-full border border-line bg-white px-4 text-[0.95rem]"
+            />
+          ) : null}
+          {customRoomNames.includes(room) &&
+          !allTasks.some((t) => t.room === room) ? (
+            <button
+              type="button"
+              onClick={() => removeRoom(room)}
+              className="text-left text-xs font-semibold text-bad"
+            >
+              Rimuovi la stanza &quot;{room}&quot; (è vuota)
+            </button>
+          ) : null}
+          {!editing ? (
+            <label className="flex min-h-11 items-center gap-2.5 px-2 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={allRoomsToo}
+                onChange={(e) => setAllRoomsToo(e.target.checked)}
+                className="size-5 accent-[#4a332a]"
+              />
+              Aggiungi a tutte le stanze ({rooms.length})
+            </label>
+          ) : null}
           <select
             value={who}
             onChange={(e) => setWho(e.target.value as Who)}
@@ -349,7 +427,7 @@ export function CleaningView({
             </button>
             <button
               type="submit"
-              disabled={!name.trim()}
+              disabled={!name.trim() || (room === NEW_ROOM && !allRoomsToo && !newRoom.trim())}
               className="min-h-11 flex-1 rounded-full bg-ink text-sm font-semibold text-white disabled:opacity-40"
             >
               {editing ? "Salva modifiche" : "Salva"}
@@ -377,7 +455,7 @@ export function CleaningView({
         </p>
       ) : (
         <div className="space-y-3">
-          {roomsOf(tasks).map((r) => {
+          {roomsOf(tasks, rooms).map((r) => {
             const inRoom = tasks.filter((t) => (t.room || NO_ROOM) === r);
             const doneIn = inRoom.filter((t) =>
               isDone(hs.entries, t.id, week),
